@@ -6,7 +6,7 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             String cmd = sc.nextLine();
-            if (cmd == "exit") {
+            if (cmd.equals("exit")) {
                 System.out.println(cmd);
                 break;
             }
