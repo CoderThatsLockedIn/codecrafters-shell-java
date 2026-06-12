@@ -10,6 +10,10 @@ public class Main {
                 System.out.println(cmd);
                 break;
             }
+            else if (cmd.startsWith("echo ")) {
+                System.out.println();
+                System.out.println(cmd.substring(5));
+            }
             System.out.println(cmd + ": command not found");
         }
         sc.close();
