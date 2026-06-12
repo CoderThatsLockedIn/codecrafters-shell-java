@@ -20,6 +20,9 @@ public class Main {
                 else if (cmd.substring(5).equals("exit")) {
                     System.out.println("exit is a shell builtin");
                 }
+                else if (cmd.substring(5).equals("type")) {
+                    System.out.println("type is a shell builtin");
+                }
                 else {
                     System.out.println(cmd.substring(5) + ": not found");
                 }
