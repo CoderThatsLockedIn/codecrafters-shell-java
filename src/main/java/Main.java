@@ -8,6 +8,5 @@ public class Main {
             String cmd = sc.nextLine();
             System.out.println(cmd + ": command not found");
         }
-        sc.close();
     }
 }
