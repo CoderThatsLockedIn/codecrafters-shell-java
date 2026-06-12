@@ -3,8 +3,7 @@ import java.util.Scanner;
 public class Main {
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
-        
-        while (cmd != "exit") {
+        while (true) {
             System.out.print("$ ");
             String cmd = sc.nextLine();
             if (cmd == "exit") {
