@@ -13,7 +13,9 @@ public class Main {
             else if (cmd.startsWith("echo ")) {
                 System.out.println(cmd.substring(5));
             }
-            System.out.println(cmd + ": command not found");
+            else {
+                System.out.println(cmd + ": command not found");
+            }
         }
         sc.close();
     }
