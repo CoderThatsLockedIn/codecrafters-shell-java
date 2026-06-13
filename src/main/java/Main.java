@@ -55,6 +55,7 @@ public class Main {
                 else {
                     cmdsAndArgs[0] = fullPath;
                     ProcessBuilder processBuilder = new ProcessBuilder(cmdsAndArgs);
+                    processBuilder.start();
                     processBuilder.redirectErrorStream(true);
                     try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
                         String line;
