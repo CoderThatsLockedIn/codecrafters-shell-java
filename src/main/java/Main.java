@@ -48,24 +48,20 @@ public class Main {
                 }
             } 
             else {
-                String[] cmdsAndArgs = cmd.split(" ");
+                String[] cmdsAndArgs = cmd.split("\\s+");
                 String mainCmd = cmdsAndArgs[0];
                 String fullPath = getCommandPath(mainCmd);
                 if (fullPath == null) System.out.println(mainCmd + ": not found");
                 else {
                     cmdsAndArgs[0] = fullPath;
-                    ProcessBuilder processBuilder = new ProcessBuilder(cmdsAndArgs);
-                    processBuilder.start();
-                    processBuilder.redirectErrorStream(true);
-                    try (BufferedReader reader = new BufferedReader(new InputStreamReader(process.getInputStream()))) {
-                        String line;
-                        while ((line = reader.readLine()) != null) {
-                            System.out.println(line);
-                        }
-                        int exitCode = process.waitFor();
+                    try  {
+                        ProcessBuilder processBuilder = new ProcessBuilder(cmdsAndArgs);
+                        processBuilder.inheritIO();
+                        Process process = processBuilder.start();
+                        process.waitFor();
                     }
                     catch (Exception e) {
-                        e.printStackTrace();
+                        System.out.println(mainCmd + ": execution failed");
                     }
                 }
             }
