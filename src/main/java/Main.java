@@ -41,7 +41,7 @@ public class Main {
                         System.out.println(cmd + ": not found");
                     }
                     else {
-                        System.out.println(cmd + "is" + );
+                        System.out.println(cmd + "is" + fullPath);
                     }
 
                 }
