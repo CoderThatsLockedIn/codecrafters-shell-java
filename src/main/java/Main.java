@@ -42,7 +42,7 @@ public class Main {
                         System.out.println(targetCmd + ": not found");
                     }
                     else {
-                        System.out.println(targetCmd + " is" + fullPath);
+                        System.out.println(targetCmd + " is " + fullPath);
                     }
 
                 }
