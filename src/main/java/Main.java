@@ -53,7 +53,7 @@ public class Main {
                 String fullPath = getCommandPath(mainCmd);
                 if (fullPath == null) System.out.println(mainCmd + ": not found");
                 else {
-                    cmdsAndArgs[0] = fullPath;
+                    // cmdsAndArgs[0] = fullPath;
                     try  {
                         ProcessBuilder processBuilder = new ProcessBuilder(cmdsAndArgs);
                         processBuilder.inheritIO();
