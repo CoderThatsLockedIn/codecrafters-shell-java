@@ -36,7 +36,7 @@ public class Main {
                     System.out.println(cmd.substring(5) + " is a shell builtin");
                 } 
                 else {
-                    String fullPath = getCommandPath(cmd);
+                    String fullPath = getCommandPath(cmd.substring(5));
                     if (fullPath == null) {
                         System.out.println(cmd + ": not found");
                     }
