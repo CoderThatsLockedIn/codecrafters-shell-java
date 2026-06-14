@@ -20,6 +20,7 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
+        String homePath = System.getenv("HOME");
         Path currentRegistryDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath();
         while (true) {
             System.out.print("$ ");
@@ -53,12 +54,19 @@ public class Main {
                 System.out.println(currentRegistryDir);
             }
             else if (cmd.startsWith("cd ")) {
-                Path targetDir = currentRegistryDir.resolve(cmd.substring(3)).normalize();
-                if (Files.notExists(targetDir)) {
-                    System.out.println("cd: " + cmd.substring(3) + ": No such file or directory");
+                if (cmd.substring(3).equals("~")) {
+                    Path targetDir = currentRegistryDir.resolve(homePath).normalize();
+                    currentRegistryDir = targetDir.toAbsolutePath();
                 }
                 else {
-                    currentRegistryDir = targetDir.toAbsolutePath();
+                    Path targetDir = currentRegistryDir.resolve(cmd.substring(3)).normalize();
+                
+                    if (Files.notExists(targetDir)) {
+                        System.out.println("cd: " + cmd.substring(3) + ": No such file or directory");
+                    }
+                    else {
+                        currentRegistryDir = targetDir.toAbsolutePath();
+                    }
                 }
                 
             }
