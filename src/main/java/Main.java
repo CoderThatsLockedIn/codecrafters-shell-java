@@ -49,10 +49,10 @@ public class Main {
 
                 }
             }
-            else if (cmd.equals("pwd")) {
+            else if (cmd.trim().equals("pwd")) {
                 System.out.println(currentRegistryDir);
             }
-            else if (cmd.startswith("cd ")) {
+            else if (cmd.startsWith("cd ")) {
                 Path targetDir = currentRegistryDir.resolve(cmd.substring(3)).normalize();
                 if (Files.notExists(targetDir)) {
                     System.out.println("cd: " + cmd.substring(3) + ": No such file or directory");
