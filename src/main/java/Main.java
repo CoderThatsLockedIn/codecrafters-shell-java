@@ -46,6 +46,9 @@ public class Main {
                     }
 
                 }
+            }
+            else if (cmd.equals("pwd")) {
+                System.out.println(System.getProperty("user.dir"));
             } 
             else {
                 String[] cmdsAndArgs = cmd.split("\\s+");
