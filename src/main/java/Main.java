@@ -20,9 +20,11 @@ public class Main {
 
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
+        Path currentRegistryDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath();
         while (true) {
             System.out.print("$ ");
             String cmd = sc.nextLine();
+
             if (cmd.equals("exit")) {
                 System.out.println(cmd);
                 break;
@@ -32,7 +34,7 @@ public class Main {
             } 
             else if (cmd.startsWith("type ")) {
                 if (cmd.substring(5).equals("echo") || cmd.substring(5).equals("exit")
-                        || cmd.substring(5).equals("type") || cmd.substring(5).equals("pwd")) {
+                        || cmd.substring(5).equals("type") || cmd.substring(5).equals("pwd") || cmd.substring(5).equals("cd")) {
                     System.out.println(cmd.substring(5) + " is a shell builtin");
                 } 
                 else {
@@ -47,9 +49,19 @@ public class Main {
 
                 }
             }
-            else if (cmd.equals("pwd")) {
-                System.out.println(System.getProperty("user.dir"));
-            } 
+            else if (cmd.trim().equals("pwd")) {
+                System.out.println(currentRegistryDir);
+            }
+            else if (cmd.startswith("cd ")) {
+                Path targetDir = currentDir.resolve(cmd.substring(3)).normalize();
+                if (Files.notExists(targetDir)) {
+                    System.out.println("cd: " + cmd.substring(3) + ": No such file or directory");
+                }
+                else {
+                    currentRegistryDir = targetDir.toAbsolutePath();
+                }
+                
+            }
             else {
                 String[] cmdsAndArgs = cmd.split("\\s+");
                 String mainCmd = cmdsAndArgs[0];
