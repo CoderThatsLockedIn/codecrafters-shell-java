@@ -49,7 +49,7 @@ public class Main {
 
                 }
             }
-            else if (cmd.trim().equals("pwd")) {
+            else if (cmd.equals("pwd")) {
                 System.out.println(currentRegistryDir);
             }
             else if (cmd.startswith("cd ")) {
