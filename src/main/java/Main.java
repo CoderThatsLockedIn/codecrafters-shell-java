@@ -53,7 +53,7 @@ public class Main {
                 System.out.println(currentRegistryDir);
             }
             else if (cmd.startswith("cd ")) {
-                Path targetDir = currentDir.resolve(cmd.substring(3)).normalize();
+                Path targetDir = currentRegistryDir.resolve(cmd.substring(3)).normalize();
                 if (Files.notExists(targetDir)) {
                     System.out.println("cd: " + cmd.substring(3) + ": No such file or directory");
                 }
