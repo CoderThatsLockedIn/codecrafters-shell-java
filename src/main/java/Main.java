@@ -35,7 +35,7 @@ public class Main {
                 boolean includeFirstSpace = false;
                 boolean includeSpaces = false;
                 for (int i = 0; i < cmd.substring(5).length(); i++) {
-                    if (cmd.substring(5).charAt(i) == '\'' or cmd.substring(5).charAt(i) == '"') {
+                    if (cmd.substring(5).charAt(i) == '\'' || cmd.substring(5).charAt(i) == '"') {
                         includeSpaces = !includeSpaces;
                     }
                     else if (cmd.substring(5).charAt(i) == ' ') {
