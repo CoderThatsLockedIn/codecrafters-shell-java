@@ -97,6 +97,37 @@ public class Main {
                 }
                 
             }
+            else if (cmd.substring(5).startsWith("cat ")) {
+                ArrayList<String> filePaths = new ArrayList<>();
+                boolean isFilePath = false;
+                StringBuilder curFilePath = new StringBuilder();
+                for (int i = 0; i < cmd.substring(4).length(); i++) {
+                    if (cmd.substring(4).charAt(i) == '\'') {
+                        if (!isFilePath) {
+                            isFilePath = true;
+                        }
+                        else {
+                            isFilePath = false;
+                            filePaths.add(curFilePath.toString());
+                            curFilePath.setLength(0);
+                        }
+                    }
+                    else {
+                        curFilePath.append(cmd.substring(4).charAt(i));
+                    }
+                 }
+                 for (int i = 0; i < filePaths.size(); i++) {
+                    Path filePath = Path.of(filePaths.get(i));
+                    try {
+                        String content = Files.readString(filePath);
+                        System.out.print(content);
+                        if (i != filePaths.size() - 1)    System.out.print(" ");
+                    }
+                    catch (IOException e) {
+                        System.out.println("An error occureed while reading the file: " + e.getMessage());
+                    }
+                 }
+            }
             else {
                 String[] cmdsAndArgs = cmd.split("\\s+");
                 String mainCmd = cmdsAndArgs[0];
