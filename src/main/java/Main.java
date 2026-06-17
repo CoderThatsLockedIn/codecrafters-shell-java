@@ -31,7 +31,30 @@ public class Main {
                 break;
             } 
             else if (cmd.startsWith("echo ")) {
-                System.out.println(cmd.substring(5));
+                StringBuilder toBePrinted = new StringBuilder();
+                boolean includeFirstSpace = false;
+                boolean includeSpaces = false;
+                for (int i = 0; i < cmd.substring(5).length(); i++) {
+                    if (cmd.substring(5).charAt(i) == '\'') {
+                        includeSpaces = !includeSpaces;
+                    }
+                    else if (cmd.substring(5).charAt(i) == ' ') {
+                        if (includeSpaces == true) {
+                            toBePrinted.append(' ');
+                            includeFirstSpace = false;
+                        }
+                        else {
+                            if (!includeFirstSpace) {
+                                includeFirstSpace = true;
+                                toBePrinted.append(' ');
+                            }
+                        }
+                    }
+                    else {
+                        toBePrinted.append(cmd.substring(5).charAt(i));
+                    }
+                }
+
             } 
             else if (cmd.startsWith("type ")) {
                 if (cmd.substring(5).equals("echo") || cmd.substring(5).equals("exit")
