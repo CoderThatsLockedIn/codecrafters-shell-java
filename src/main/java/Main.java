@@ -37,11 +37,13 @@ public class Main {
                 for (int i = 0; i < cmd.substring(5).length(); i++) {
                     if (cmd.substring(5).charAt(i) == '\'' || cmd.substring(5).charAt(i) == '"') {
                         includeSpaces = !includeSpaces;
+                        if (!includeSpaces) {
+                            includeFirstSpace = false;
+                        }
                     }
                     else if (cmd.substring(5).charAt(i) == ' ') {
                         if (includeSpaces == true) {
                             toBePrinted.append(' ');
-                            includeFirstSpace = false;
                         }
                         else {
                             if (!includeFirstSpace) {
