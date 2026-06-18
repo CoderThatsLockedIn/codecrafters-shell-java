@@ -97,7 +97,7 @@ public class Main {
                 for (int i = 0; i < arguments.length(); i++) {
                     char c = arguments.charAt(i);
 
-                    if (c == '\'') {
+                    if (c == '\'' || c == '"') {
                         if (!isFilePath) {
                             isFilePath = true;
                         } else {
