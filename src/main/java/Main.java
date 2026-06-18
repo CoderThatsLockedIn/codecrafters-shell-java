@@ -18,6 +18,59 @@ public class Main {
         return null;
     }
 
+    private static ArrayList<String> parseArguments(String cmd) {
+        ArrayList<String> args = new ArrayList<>();
+        StringBuilder currentArg = new StringBuilder();
+
+        boolean inSingleQuotes = false;
+        boolean inDoubleQuotes = false;
+        boolean hasContent = false; // Ensures empty quotes like "" are kept if needed
+
+        for (int i = 0; i < cmd.length(); i++) {
+            char c = cmd.charAt(i);
+
+            if (inSingleQuotes) {
+                if (c == '\'') {
+                    inSingleQuotes = false; // Close single quote
+                } else {
+                    currentArg.append(c);
+                }
+            } else if (inDoubleQuotes) {
+                if (c == '"') {
+                    inDoubleQuotes = false; // Close double quote
+                } else {
+                    currentArg.append(c);
+                }
+            } else {
+                // Outside of any quotes
+                if (c == '\'') {
+                    inSingleQuotes = true;
+                    hasContent = true;
+                } else if (c == '"') {
+                    inDoubleQuotes = true;
+                    hasContent = true;
+                } else if (c == ' ' || c == '\t') {
+                    // Spaces separate arguments ONLY when outside of quotes
+                    if (currentArg.length() > 0 || hasContent) {
+                        args.add(currentArg.toString());
+                        currentArg.setLength(0);
+                        hasContent = false;
+                    }
+                } else {
+                    currentArg.append(c);
+                    hasContent = true;
+                }
+            }
+        }
+
+        // Add the very last argument
+        if (currentArg.length() > 0 || hasContent) {
+            args.add(currentArg.toString());
+        }
+
+        return args;
+    }
+
     public static void main(String[] args) throws Exception {
         Scanner sc = new Scanner(System.in);
         String homePath = System.getenv("HOME");
@@ -25,37 +78,20 @@ public class Main {
         while (true) {
             System.out.print("$ ");
             String cmd = sc.nextLine();
-
-            if (cmd.equals("exit")) {
+            ArrayList<String> args = parseArguments(cmd);
+            if (args.get(0).equals("exit")) {
                 System.out.println(cmd);
                 break;
-            } else if (cmd.startsWith("echo ")) {
-                StringBuilder toBePrinted = new StringBuilder();
-                boolean includeFirstSpace = false;
-                boolean includeSpaces = false;
-                for (int i = 0; i < cmd.substring(5).length(); i++) {
-                    if (cmd.substring(5).charAt(i) == '\'' || cmd.substring(5).charAt(i) == '"') {
-                        includeSpaces = !includeSpaces;
-                        if (!includeSpaces) {
-                            includeFirstSpace = false;
-                        }
-                    } else if (cmd.substring(5).charAt(i) == ' ') {
-                        if (includeSpaces == true) {
-                            toBePrinted.append(' ');
-                        } else {
-                            if (!includeFirstSpace) {
-                                includeFirstSpace = true;
-                                toBePrinted.append(' ');
-                            }
-                        }
-                    } else {
-                        toBePrinted.append(cmd.substring(5).charAt(i));
+            } else if (args.get(0).equals("echo")) {
+                for (int i = 1; i < args.size(); i++) {
+                    System.out.print(args.get(i));
+                    if (i != args.size() - 1) {
+                        System.out.print(" ");
                     }
-
                 }
-                System.out.println(toBePrinted.toString());
+                System.out.println();
 
-            } else if (cmd.startsWith("type ")) {
+            } else if (args.get(0).equals("type")) {
                 if (cmd.substring(5).equals("echo") || cmd.substring(5).equals("exit")
                         || cmd.substring(5).equals("type") || cmd.substring(5).equals("pwd")
                         || cmd.substring(5).equals("cd")) {
@@ -70,9 +106,9 @@ public class Main {
                     }
 
                 }
-            } else if (cmd.trim().equals("pwd")) {
+            } else if (args.get(0).trim().equals("pwd")) {
                 System.out.println(currentRegistryDir);
-            } else if (cmd.startsWith("cd ")) {
+            } else if (args.get(0).equals("cd ")) {
                 if (cmd.substring(3).equals("~")) {
                     Path targetDir = currentRegistryDir.resolve(homePath).normalize();
                     currentRegistryDir = targetDir.toAbsolutePath();
@@ -86,34 +122,9 @@ public class Main {
                     }
                 }
 
-            } else if (cmd.startsWith("cat ")) {
-                ArrayList<String> filePaths = new ArrayList<>();
-                boolean isFilePath = false;
-                StringBuilder curFilePath = new StringBuilder();
-
-                // 2. Look only at the arguments AFTER "cat "
-                String arguments = cmd.substring(4);
-
-                for (int i = 0; i < arguments.length(); i++) {
-                    char c = arguments.charAt(i);
-
-                    if (c == '\'' || c == '"') {
-                        if (!isFilePath) {
-                            isFilePath = true;
-                        } else {
-                            isFilePath = false;
-                            filePaths.add(curFilePath.toString());
-                            curFilePath.setLength(0);
-                        }
-                    } else if (isFilePath) {
-                        // 3. ONLY add characters if we are inside single quotes
-                        curFilePath.append(c);
-                    }
-                }
-
-                // 4. Print the files
-                for (int i = 0; i < filePaths.size(); i++) {
-                    Path filePath = Path.of(filePaths.get(i));
+            } else if (args.get(0).equals("cat")) {
+                for (int i = 1; i < args.size(); i++) {
+                    Path filePath = Path.of(args.get(i));
                     try {
                         String content = Files.readString(filePath);
                         System.out.print(content);
@@ -121,6 +132,7 @@ public class Main {
                         System.out.println("An error occurred while reading the file: " + e.getMessage());
                     }
                 }
+                System.out.println();
             }
 
             else {
@@ -141,7 +153,5 @@ public class Main {
                 }
             }
         }
-
-        sc.close();
     }
 }
