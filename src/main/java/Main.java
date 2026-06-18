@@ -50,7 +50,6 @@ public class Main {
                         }
                     } else {
                         toBePrinted.append(cmd.substring(5).charAt(i));
-                        includeFirstSpace = true;
                     }
 
                 }
