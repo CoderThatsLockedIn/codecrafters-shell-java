@@ -133,16 +133,24 @@ public class Main {
                     }
                 }
             } else if (mainCmd.equals("cat")) {
+                StringBuilder allContent = new StringBuilder();
+
+                // 1. Gather all file contents into one string
                 for (int i = 1; i < parsedArgs.size(); i++) {
                     Path filePath = currentRegistryDir.resolve(parsedArgs.get(i)).normalize();
                     try {
                         String content = Files.readString(filePath);
-                        System.out.print(content);
+                        allContent.append(content);
                     } catch (IOException e) {
                         System.out.println("An error occurred while reading the file: " + e.getMessage());
                     }
                 }
-                System.out.println();
+
+                // 2. Print the content exactly as it is
+                System.out.print(allContent.toString());
+
+                // 3. DO NOT add any extra System.out.println() here.
+                // The loop will go back to the top and print "$ " immediately.
             } else {
                 // Run external commands using the parsed array instead of raw cmd.split()
                 String fullPath = getCommandPath(mainCmd);
