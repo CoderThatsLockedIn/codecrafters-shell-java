@@ -116,14 +116,7 @@ public class Main {
                     Path filePath = Path.of(filePaths.get(i));
                     try {
                         String content = Files.readString(filePath);
-
-                        // 1. Print the content.
                         System.out.print(content);
-
-                        // 2. Add a new line after the file content ends so the next file starts fresh
-                        if (i != filePaths.size() - 1) {
-                            System.out.print(" ");
-                        }
                     } catch (IOException e) {
                         System.out.println("An error occurred while reading the file: " + e.getMessage());
                     }
