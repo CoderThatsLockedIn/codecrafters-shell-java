@@ -9,7 +9,7 @@ public class Main {
             return null;
         }
         String[] directories = rawPath.split(File.pathSeparator);
-        for (String directory: directories) {
+        for (String directory : directories) {
             Path potentialFile = Paths.get(directory, command);
             if (Files.exists(potentialFile) && Files.isExecutable(potentialFile)) {
                 return potentialFile.toAbsolutePath().toString().replace("\\", "/");
@@ -29,8 +29,7 @@ public class Main {
             if (cmd.equals("exit")) {
                 System.out.println(cmd);
                 break;
-            } 
-            else if (cmd.startsWith("echo ")) {
+            } else if (cmd.startsWith("echo ")) {
                 StringBuilder toBePrinted = new StringBuilder();
                 boolean includeFirstSpace = false;
                 boolean includeSpaces = false;
@@ -40,108 +39,109 @@ public class Main {
                         if (!includeSpaces) {
                             includeFirstSpace = false;
                         }
-                    }
-                    else if (cmd.substring(5).charAt(i) == ' ') {
+                    } else if (cmd.substring(5).charAt(i) == ' ') {
                         if (includeSpaces == true) {
                             toBePrinted.append(' ');
-                        }
-                        else {
+                        } else {
                             if (!includeFirstSpace) {
                                 includeFirstSpace = true;
                                 toBePrinted.append(' ');
                             }
                         }
-                    }
-                    else {
+                    } else {
                         toBePrinted.append(cmd.substring(5).charAt(i));
                     }
-                    
+
                 }
                 System.out.println(toBePrinted.toString());
 
-            } 
-            else if (cmd.startsWith("type ")) {
+            } else if (cmd.startsWith("type ")) {
                 if (cmd.substring(5).equals("echo") || cmd.substring(5).equals("exit")
-                        || cmd.substring(5).equals("type") || cmd.substring(5).equals("pwd") || cmd.substring(5).equals("cd")) {
+                        || cmd.substring(5).equals("type") || cmd.substring(5).equals("pwd")
+                        || cmd.substring(5).equals("cd")) {
                     System.out.println(cmd.substring(5) + " is a shell builtin");
-                } 
-                else {
+                } else {
                     String targetCmd = cmd.substring(5);
                     String fullPath = getCommandPath(targetCmd);
                     if (fullPath == null) {
                         System.out.println(targetCmd + ": not found");
-                    }
-                    else {
+                    } else {
                         System.out.println(targetCmd + " is " + fullPath);
                     }
 
                 }
-            }
-            else if (cmd.trim().equals("pwd")) {
+            } else if (cmd.trim().equals("pwd")) {
                 System.out.println(currentRegistryDir);
-            }
-            else if (cmd.startsWith("cd ")) {
+            } else if (cmd.startsWith("cd ")) {
                 if (cmd.substring(3).equals("~")) {
                     Path targetDir = currentRegistryDir.resolve(homePath).normalize();
                     currentRegistryDir = targetDir.toAbsolutePath();
-                }
-                else {
+                } else {
                     Path targetDir = currentRegistryDir.resolve(cmd.substring(3)).normalize();
-                
+
                     if (Files.notExists(targetDir)) {
                         System.out.println("cd: " + cmd.substring(3) + ": No such file or directory");
-                    }
-                    else {
+                    } else {
                         currentRegistryDir = targetDir.toAbsolutePath();
                     }
                 }
-                
-            }
-            else if (cmd.substring(4).startsWith("cat ")) {
+
+            } else if (cmd.startsWith("cat ")) {
                 ArrayList<String> filePaths = new ArrayList<>();
                 boolean isFilePath = false;
                 StringBuilder curFilePath = new StringBuilder();
-                for (int i = 0; i < cmd.substring(4).length(); i++) {
-                    if (cmd.substring(4).charAt(i) == '\'') {
+
+                // 2. Look only at the arguments AFTER "cat "
+                String arguments = cmd.substring(4);
+
+                for (int i = 0; i < arguments.length(); i++) {
+                    char c = arguments.charAt(i);
+
+                    if (c == '\'') {
                         if (!isFilePath) {
                             isFilePath = true;
-                        }
-                        else {
+                        } else {
                             isFilePath = false;
                             filePaths.add(curFilePath.toString());
                             curFilePath.setLength(0);
                         }
+                    } else if (isFilePath) {
+                        // 3. ONLY add characters if we are inside single quotes
+                        curFilePath.append(c);
                     }
-                    else {
-                        curFilePath.append(cmd.substring(4).charAt(i));
-                    }
-                 }
-                 for (int i = 0; i < filePaths.size(); i++) {
+                }
+
+                // 4. Print the files
+                for (int i = 0; i < filePaths.size(); i++) {
                     Path filePath = Path.of(filePaths.get(i));
                     try {
                         String content = Files.readString(filePath);
                         System.out.print(content);
-                        if (i != filePaths.size() - 1)    System.out.print(" ");
+
+                        // Print a space between files, but not at the very end
+                        if (i != filePaths.size() - 1) {
+                            System.out.print(" ");
+                        }
+                    } catch (IOException e) {
+                        System.out.println("An error occurred while reading the file: " + e.getMessage());
                     }
-                    catch (IOException e) {
-                        System.out.println("An error occureed while reading the file: " + e.getMessage());
-                    }
-                 }
+                }
             }
+
             else {
                 String[] cmdsAndArgs = cmd.split("\\s+");
                 String mainCmd = cmdsAndArgs[0];
                 String fullPath = getCommandPath(mainCmd);
-                if (fullPath == null) System.out.println(mainCmd + ": not found");
+                if (fullPath == null)
+                    System.out.println(mainCmd + ": not found");
                 else {
                     // cmdsAndArgs[0] = fullPath;
-                    try  {
+                    try {
                         ProcessBuilder processBuilder = new ProcessBuilder(cmdsAndArgs);
                         processBuilder.inheritIO();
                         Process process = processBuilder.start();
                         process.waitFor();
-                    }
-                    catch (Exception e) {
+                    } catch (Exception e) {
                         System.out.println(mainCmd + ": execution failed");
                     }
                 }
