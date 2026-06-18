@@ -75,56 +75,66 @@ public class Main {
         Scanner sc = new Scanner(System.in);
         String homePath = System.getenv("HOME");
         Path currentRegistryDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath();
+
         while (true) {
             System.out.print("$ ");
             String cmd = sc.nextLine();
-            ArrayList<String> args = parseArguments(cmd);
-            if (args.get(0).equals("exit")) {
-                System.out.println(cmd);
+
+            // 1. Rename this variable to 'parsedArgs' to avoid the duplicate name error!
+            ArrayList<String> parsedArgs = parseArguments(cmd);
+
+            if (parsedArgs.isEmpty()) {
+                continue;
+            }
+
+            String mainCmd = parsedArgs.get(0);
+
+            if (mainCmd.equals("exit")) {
                 break;
-            } else if (args.get(0).equals("echo")) {
-                for (int i = 1; i < args.size(); i++) {
-                    System.out.print(args.get(i));
-                    if (i != args.size() - 1) {
+            } else if (mainCmd.equals("echo")) {
+                for (int i = 1; i < parsedArgs.size(); i++) {
+                    System.out.print(parsedArgs.get(i));
+                    if (i != parsedArgs.size() - 1) {
                         System.out.print(" ");
                     }
                 }
                 System.out.println();
-
-            } else if (args.get(0).equals("type")) {
-                if (cmd.substring(5).equals("echo") || cmd.substring(5).equals("exit")
-                        || cmd.substring(5).equals("type") || cmd.substring(5).equals("pwd")
-                        || cmd.substring(5).equals("cd")) {
-                    System.out.println(cmd.substring(5) + " is a shell builtin");
+            } else if (mainCmd.equals("type")) {
+                if (parsedArgs.size() < 2) {
+                    System.out.println("type: missing operand");
+                    continue;
+                }
+                String targetCmd = parsedArgs.get(1);
+                if (targetCmd.equals("echo") || targetCmd.equals("exit")
+                        || targetCmd.equals("type") || targetCmd.equals("pwd")
+                        || targetCmd.equals("cd")) {
+                    System.out.println(targetCmd + " is a shell builtin");
                 } else {
-                    String targetCmd = cmd.substring(5);
                     String fullPath = getCommandPath(targetCmd);
                     if (fullPath == null) {
                         System.out.println(targetCmd + ": not found");
                     } else {
                         System.out.println(targetCmd + " is " + fullPath);
                     }
-
                 }
-            } else if (args.get(0).trim().equals("pwd")) {
+            } else if (mainCmd.equals("pwd")) {
                 System.out.println(currentRegistryDir);
-            } else if (args.get(0).equals("cd ")) {
-                if (cmd.substring(3).equals("~")) {
-                    Path targetDir = currentRegistryDir.resolve(homePath).normalize();
-                    currentRegistryDir = targetDir.toAbsolutePath();
+            } else if (mainCmd.equals("cd")) {
+                if (parsedArgs.size() < 2 || parsedArgs.get(1).equals("~")) {
+                    currentRegistryDir = Paths.get(homePath).toAbsolutePath();
                 } else {
-                    Path targetDir = currentRegistryDir.resolve(cmd.substring(3)).normalize();
+                    String targetPathStr = parsedArgs.get(1);
+                    Path targetDir = currentRegistryDir.resolve(targetPathStr).normalize();
 
                     if (Files.notExists(targetDir)) {
-                        System.out.println("cd: " + cmd.substring(3) + ": No such file or directory");
+                        System.out.println("cd: " + targetPathStr + ": No such file or directory");
                     } else {
                         currentRegistryDir = targetDir.toAbsolutePath();
                     }
                 }
-
-            } else if (args.get(0).equals("cat")) {
-                for (int i = 1; i < args.size(); i++) {
-                    Path filePath = Path.of(args.get(i));
+            } else if (mainCmd.equals("cat")) {
+                for (int i = 1; i < parsedArgs.size(); i++) {
+                    Path filePath = currentRegistryDir.resolve(parsedArgs.get(i)).normalize();
                     try {
                         String content = Files.readString(filePath);
                         System.out.print(content);
@@ -133,17 +143,14 @@ public class Main {
                     }
                 }
                 System.out.println();
-            }
-
-            else {
-                String[] cmdsAndArgs = cmd.split("\\s+");
-                String mainCmd = cmdsAndArgs[0];
+            } else {
+                // Run external commands using the parsed array instead of raw cmd.split()
                 String fullPath = getCommandPath(mainCmd);
-                if (fullPath == null)
+                if (fullPath == null) {
                     System.out.println(mainCmd + ": not found");
-                else {
+                } else {
                     try {
-                        ProcessBuilder processBuilder = new ProcessBuilder(cmdsAndArgs);
+                        ProcessBuilder processBuilder = new ProcessBuilder(parsedArgs);
                         processBuilder.inheritIO();
                         Process process = processBuilder.start();
                         process.waitFor();
@@ -153,5 +160,7 @@ public class Main {
                 }
             }
         }
+        sc.close();
     }
+
 }
