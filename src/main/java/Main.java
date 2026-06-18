@@ -97,7 +97,7 @@ public class Main {
                 }
                 
             }
-            else if (cmd.substring(5).startsWith("cat ")) {
+            else if (cmd.substring(4).startsWith("cat ")) {
                 ArrayList<String> filePaths = new ArrayList<>();
                 boolean isFilePath = false;
                 StringBuilder curFilePath = new StringBuilder();
