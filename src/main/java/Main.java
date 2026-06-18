@@ -138,6 +138,9 @@ public class Main {
                     try {
                         String content = Files.readString(filePath);
                         System.out.print(content);
+                        if (i != parsedArgs.size() - 1) {
+                            System.out.print(" ");
+                        }
                     } catch (IOException e) {
                         System.out.println("An error occurred while reading the file: " + e.getMessage());
                     }
