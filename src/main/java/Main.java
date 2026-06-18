@@ -58,7 +58,7 @@ public class Main {
             } else if (cmd.startsWith("type ")) {
                 if (cmd.substring(5).equals("echo") || cmd.substring(5).equals("exit")
                         || cmd.substring(5).equals("type") || cmd.substring(5).equals("pwd")
-                        || cmd.substring(5).equals("cd")) {
+                        || cmd.substring(5).equals("cd") || cmd.substring(5).equals("cat")) {
                     System.out.println(cmd.substring(5) + " is a shell builtin");
                 } else {
                     String targetCmd = cmd.substring(5);
@@ -116,9 +116,11 @@ public class Main {
                     Path filePath = Path.of(filePaths.get(i));
                     try {
                         String content = Files.readString(filePath);
+
+                        // 1. Print the content.
                         System.out.print(content);
 
-                        // Print a space between files, but not at the very end
+                        // 2. Add a new line after the file content ends so the next file starts fresh
                         if (i != filePaths.size() - 1) {
                             System.out.print(" ");
                         }
