@@ -58,7 +58,7 @@ public class Main {
             } else if (cmd.startsWith("type ")) {
                 if (cmd.substring(5).equals("echo") || cmd.substring(5).equals("exit")
                         || cmd.substring(5).equals("type") || cmd.substring(5).equals("pwd")
-                        || cmd.substring(5).equals("cd") || cmd.substring(5).equals("cat")) {
+                        || cmd.substring(5).equals("cd")) {
                     System.out.println(cmd.substring(5) + " is a shell builtin");
                 } else {
                     String targetCmd = cmd.substring(5);
