@@ -3,10 +3,11 @@ import java.io.*;
 import java.nio.file.*;
 
 public class Main {
-    // Helper class to store clean arguments and target redirection file
+    // Helper class extended to support both stdout and stderr redirection
     private static class RedirectionConfig {
         ArrayList<String> cleanArgs = new ArrayList<>();
         String stdoutFile = null;
+        String stderrFile = null;
     }
 
     private static String getCommandPath(String command) {
@@ -107,6 +108,7 @@ public class Main {
         for (int i = 0; i < parsedArgs.size(); i++) {
             String arg = parsedArgs.get(i);
 
+            // Handle Standard Output Redirection (> or 1>)
             if (arg.equals(">") || arg.equals("1>")) {
                 if (i + 1 < parsedArgs.size()) {
                     config.stdoutFile = parsedArgs.get(i + 1);
@@ -119,6 +121,17 @@ public class Main {
             else if (arg.startsWith(">") && arg.length() > 1) {
                 config.stdoutFile = arg.substring(1);
             }
+            // Handle Standard Error Redirection (2>)
+            else if (arg.equals("2>")) {
+                if (i + 1 < parsedArgs.size()) {
+                    config.stderrFile = parsedArgs.get(i + 1);
+                    i++;
+                }
+            }
+            else if (arg.startsWith("2>") && arg.length() > 2) {
+                config.stderrFile = arg.substring(2);
+            }
+            // Normal argument, keep it!
             else {
                 config.cleanArgs.add(arg);
             }
@@ -142,7 +155,6 @@ public class Main {
                 continue;
             }
 
-            // Extract redirection markers from arguments
             RedirectionConfig redir = extractRedirection(rawArgs);
             ArrayList<String> parsedArgs = redir.cleanArgs;
 
@@ -152,14 +164,16 @@ public class Main {
 
             String mainCmd = parsedArgs.get(0);
 
-            // Setup a PrintStream for standard output handling (file vs console)
+            // Setup PrintStreams for stdout and stderr routing
             PrintStream originalOut = System.out;
+            PrintStream originalErr = System.err;
             PrintStream outStream = originalOut;
+            PrintStream errStream = originalErr;
 
+            // Initialize stdout redirection if present
             if (redir.stdoutFile != null) {
                 try {
                     Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
-                    // Create parent directories if they don't exist
                     if (outPath.getParent() != null) {
                         Files.createDirectories(outPath.getParent());
                     }
@@ -170,8 +184,23 @@ public class Main {
                 }
             }
 
+            // Initialize stderr redirection if present
+            if (redir.stderrFile != null) {
+                try {
+                    Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
+                    if (errPath.getParent() != null) {
+                        Files.createDirectories(errPath.getParent());
+                    }
+                    errStream = new PrintStream(Files.newOutputStream(errPath));
+                } catch (IOException e) {
+                    System.err.println("Redirection failed: " + e.getMessage());
+                    continue;
+                }
+            }
+
             if (mainCmd.equals("exit")) {
                 if (outStream != originalOut) outStream.close();
+                if (errStream != originalErr) errStream.close();
                 break;
             } else if (mainCmd.equals("echo")) {
                 for (int i = 1; i < parsedArgs.size(); i++) {
@@ -209,7 +238,7 @@ public class Main {
                     Path targetDir = currentRegistryDir.resolve(targetPathStr).normalize();
 
                     if (Files.notExists(targetDir)) {
-                        System.err.println("cd: " + targetPathStr + ": No such file or directory");
+                        errStream.println("cd: " + targetPathStr + ": No such file or directory");
                     } else {
                         currentRegistryDir = targetDir.toAbsolutePath();
                     }
@@ -219,13 +248,13 @@ public class Main {
                 for (int i = 1; i < parsedArgs.size(); i++) {
                     Path filePath = currentRegistryDir.resolve(parsedArgs.get(i)).normalize();
                     if (Files.notExists(filePath)) {
-                        System.err.println("cat: " + parsedArgs.get(i) + ": No such file or directory");
+                        errStream.println("cat: " + parsedArgs.get(i) + ": No such file or directory");
                     } else {
                         try {
                             String content = Files.readString(filePath);
                             allContent.append(content);
                         } catch (IOException e) {
-                            System.err.println("An error occurred while reading the file: " + e.getMessage());
+                            errStream.println("An error occurred while reading the file: " + e.getMessage());
                         }
                     }
                 }
@@ -233,30 +262,41 @@ public class Main {
             } else {
                 String fullPath = getCommandPath(mainCmd);
                 if (fullPath == null) {
-                    System.err.println(mainCmd + ": not found");
+                    errStream.println(mainCmd + ": not found");
                 } else {
                     try {
                         ProcessBuilder processBuilder = new ProcessBuilder(parsedArgs);
                         
+                        // Handle external process stdout redirection
                         if (redir.stdoutFile != null) {
                             Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
                             processBuilder.redirectOutput(outPath.toFile());
-                            processBuilder.redirectError(ProcessBuilder.Redirect.INHERIT); 
                         } else {
-                            processBuilder.inheritIO();
+                            processBuilder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                        }
+
+                        // Handle external process stderr redirection
+                        if (redir.stderrFile != null) {
+                            Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
+                            processBuilder.redirectError(errPath.toFile());
+                        } else {
+                            processBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
                         }
 
                         Process process = processBuilder.start();
                         process.waitFor();
                     } catch (Exception e) {
-                        System.err.println(mainCmd + ": execution failed");
+                        errStream.println(mainCmd + ": execution failed");
                     }
                 }
             }
 
-            // Close the stream if it was mapped to a file
+            // Flush and close files if they were mapped to file streams
             if (outStream != originalOut) {
                 outStream.close();
+            }
+            if (errStream != originalErr) {
+                errStream.close();
             }
         }
         sc.close();
