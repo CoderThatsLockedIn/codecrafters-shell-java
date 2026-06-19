@@ -3,6 +3,9 @@ import java.io.*;
 import java.nio.file.*;
 
 public class Main {
+    // Keep track of sequential job numbers
+    private static int nextJobNumber = 1;
+
     private static class RedirectionConfig {
         ArrayList<String> cleanArgs = new ArrayList<>();
         String stdoutFile = null;
@@ -191,6 +194,17 @@ public class Main {
                 continue;
             }
 
+            // Check if the command should be run in the background
+            boolean isBackground = false;
+            if (parsedArgs.get(parsedArgs.size() - 1).equals("&")) {
+                isBackground = true;
+                parsedArgs.remove(parsedArgs.size() - 1);
+            }
+
+            if (parsedArgs.isEmpty()) {
+                continue;
+            }
+
             String mainCmd = parsedArgs.get(0);
 
             PrintStream originalOut = System.out;
@@ -253,7 +267,7 @@ public class Main {
                     String targetCmd = parsedArgs.get(1);
                     if (targetCmd.equals("echo") || targetCmd.equals("exit")
                             || targetCmd.equals("type") || targetCmd.equals("pwd")
-                            || targetCmd.equals("cd") || targetCmd.equals("jobs")) { // Added jobs here
+                            || targetCmd.equals("cd") || targetCmd.equals("jobs")) {
                         outStream.println(targetCmd + " is a shell builtin");
                     } else {
                         String fullPath = getCommandPath(targetCmd);
@@ -328,7 +342,16 @@ public class Main {
                         }
 
                         Process process = processBuilder.start();
-                        process.waitFor();
+
+                        if (isBackground) {
+                            // Assign sequential job number and print the job configuration line
+                            int jobId = nextJobNumber++;
+                            System.out.println("[" + jobId + "] " + process.pid());
+                            // Do NOT call process.waitFor() so it executes concurrently
+                        } else {
+                            // Foreground job behavior remains identical
+                            process.waitFor();
+                        }
                     } catch (Exception e) {
                         errStream.println(mainCmd + ": execution failed");
                     }
