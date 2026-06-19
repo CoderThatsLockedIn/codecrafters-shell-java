@@ -3,13 +3,12 @@ import java.io.*;
 import java.nio.file.*;
 
 public class Main {
-    // Helper class extended to track if stderr redirection should append
     private static class RedirectionConfig {
         ArrayList<String> cleanArgs = new ArrayList<>();
         String stdoutFile = null;
-        boolean appendStdout = false; // Tracks if we should append (>>) or overwrite (>)
+        boolean appendStdout = false;
         String stderrFile = null;
-        boolean appendStderr = false; // Tracks if we should append (2>>) or overwrite (2>)
+        boolean appendStderr = false;
     }
 
     private static String getCommandPath(String command) {
@@ -110,7 +109,6 @@ public class Main {
         for (int i = 0; i < parsedArgs.size(); i++) {
             String arg = parsedArgs.get(i);
 
-            // 1. Handle Standard Output Append Redirection (>> or 1>>)
             if (arg.equals(">>") || arg.equals("1>>")) {
                 if (i + 1 < parsedArgs.size()) {
                     config.stdoutFile = parsedArgs.get(i + 1);
@@ -126,7 +124,6 @@ public class Main {
                 config.stdoutFile = arg.substring(2);
                 config.appendStdout = true;
             }
-            // 2. Handle Standard Error Append Redirection (2>>)
             else if (arg.equals("2>>")) {
                 if (i + 1 < parsedArgs.size()) {
                     config.stderrFile = parsedArgs.get(i + 1);
@@ -138,7 +135,6 @@ public class Main {
                 config.stderrFile = arg.substring(3);
                 config.appendStderr = true;
             }
-            // 3. Handle Standard Output Overwrite Redirection (> or 1>)
             else if (arg.equals(">") || arg.equals("1>")) {
                 if (i + 1 < parsedArgs.size()) {
                     config.stdoutFile = parsedArgs.get(i + 1);
@@ -154,7 +150,6 @@ public class Main {
                 config.stdoutFile = arg.substring(1);
                 config.appendStdout = false;
             }
-            // 4. Handle Standard Error Overwrite Redirection (2>)
             else if (arg.equals("2>")) {
                 if (i + 1 < parsedArgs.size()) {
                     config.stderrFile = parsedArgs.get(i + 1);
@@ -166,7 +161,6 @@ public class Main {
                 config.stderrFile = arg.substring(2);
                 config.appendStderr = false;
             }
-            // Normal argument, keep it!
             else {
                 config.cleanArgs.add(arg);
             }
@@ -204,14 +198,12 @@ public class Main {
             PrintStream outStream = originalOut;
             PrintStream errStream = originalErr;
 
-            // Initialize stdout redirection (supporting Overwrite OR Append)
             if (redir.stdoutFile != null) {
                 try {
                     Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
                     if (outPath.getParent() != null) {
                         Files.createDirectories(outPath.getParent());
                     }
-                    
                     if (redir.appendStdout) {
                         outStream = new PrintStream(Files.newOutputStream(outPath, 
                                 StandardOpenOption.CREATE, StandardOpenOption.APPEND));
@@ -224,14 +216,12 @@ public class Main {
                 }
             }
 
-            // Initialize stderr redirection (supporting Overwrite OR Append)
             if (redir.stderrFile != null) {
                 try {
                     Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
                     if (errPath.getParent() != null) {
                         Files.createDirectories(errPath.getParent());
                     }
-                    
                     if (redir.appendStderr) {
                         errStream = new PrintStream(Files.newOutputStream(errPath, 
                                 StandardOpenOption.CREATE, StandardOpenOption.APPEND));
@@ -263,7 +253,7 @@ public class Main {
                     String targetCmd = parsedArgs.get(1);
                     if (targetCmd.equals("echo") || targetCmd.equals("exit")
                             || targetCmd.equals("type") || targetCmd.equals("pwd")
-                            || targetCmd.equals("cd")) {
+                            || targetCmd.equals("cd") || targetCmd.equals("jobs")) { // Added jobs here
                         outStream.println(targetCmd + " is a shell builtin");
                     } else {
                         String fullPath = getCommandPath(targetCmd);
@@ -289,6 +279,8 @@ public class Main {
                         currentRegistryDir = targetDir.toAbsolutePath();
                     }
                 }
+            } else if (mainCmd.equals("jobs")) {
+                // Intentionally empty for this stage
             } else if (mainCmd.equals("cat")) {
                 StringBuilder allContent = new StringBuilder();
                 for (int i = 1; i < parsedArgs.size(); i++) {
@@ -313,7 +305,6 @@ public class Main {
                     try {
                         ProcessBuilder processBuilder = new ProcessBuilder(parsedArgs);
                         
-                        // Handle external process stdout redirection
                         if (redir.stdoutFile != null) {
                             Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
                             if (redir.appendStdout) {
@@ -325,7 +316,6 @@ public class Main {
                             processBuilder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         }
 
-                        // Handle external process stderr redirection
                         if (redir.stderrFile != null) {
                             Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
                             if (redir.appendStderr) {
