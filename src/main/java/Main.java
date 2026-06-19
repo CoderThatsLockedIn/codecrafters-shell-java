@@ -178,7 +178,7 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
-            System.out.flush(); // Crucial: ensures prompt is always seen
+            System.out.flush();
             if (!sc.hasNextLine()) break;
             String cmd = sc.nextLine();
 
@@ -247,6 +247,7 @@ public class Main {
                 }
             }
 
+            // Route execution
             if (mainCmd.equals("exit")) {
                 if (outStream != originalOut) outStream.close();
                 if (errStream != originalErr) errStream.close();
@@ -294,27 +295,11 @@ public class Main {
                 }
             } else if (mainCmd.equals("jobs")) {
                 // Intentionally empty for this stage
-            } else if (mainCmd.equals("cat")) {
-                StringBuilder allContent = new StringBuilder();
-                for (int i = 1; i < parsedArgs.size(); i++) {
-                    Path filePath = currentRegistryDir.resolve(parsedArgs.get(i)).normalize();
-                    if (Files.notExists(filePath)) {
-                        errStream.println("cat: " + parsedArgs.get(i) + ": No such file or directory");
-                    } else {
-                        try {
-                            String content = Files.readString(filePath);
-                            allContent.append(content);
-                        } catch (IOException e) {
-                            errStream.println("An error occurred while reading the file: " + e.getMessage());
-                        }
-                    }
-                }
-                outStream.print(allContent.toString());
             } else {
+                // Check if it's an external executable first (like cat, sleep, ls, etc.)
                 String fullPath = getCommandPath(mainCmd);
-                if (fullPath == null) {
-                    errStream.println(mainCmd + ": not found");
-                } else {
+                
+                if (fullPath != null) {
                     try {
                         ProcessBuilder processBuilder = new ProcessBuilder(parsedArgs);
                         
@@ -352,13 +337,32 @@ public class Main {
                         if (isBackground) {
                             int jobId = nextJobNumber++;
                             originalOut.println("[" + jobId + "] " + process.pid());
-                            originalOut.flush(); // Crucial: Forces OS to push job line right now
+                            originalOut.flush();
                         } else {
                             process.waitFor();
                         }
                     } catch (Exception e) {
                         errStream.println(mainCmd + ": execution failed");
                     }
+                } else if (mainCmd.equals("cat")) {
+                    // Fallback to internal cat only if no external cat binary exists in PATH
+                    StringBuilder allContent = new StringBuilder();
+                    for (int i = 1; i < parsedArgs.size(); i++) {
+                        Path filePath = currentRegistryDir.resolve(parsedArgs.get(i)).normalize();
+                        if (Files.notExists(filePath)) {
+                            errStream.println("cat: " + parsedArgs.get(i) + ": No such file or directory");
+                        } else {
+                            try {
+                                String content = Files.readString(filePath);
+                                allContent.append(content);
+                            } catch (IOException e) {
+                                errStream.println("An error occurred while reading the file: " + e.getMessage());
+                            }
+                        }
+                    }
+                    outStream.print(allContent.toString());
+                } else {
+                    errStream.println(mainCmd + ": not found");
                 }
             }
 
