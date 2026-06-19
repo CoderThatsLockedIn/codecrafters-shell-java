@@ -3,8 +3,13 @@ import java.io.*;
 import java.nio.file.*;
 
 public class Main {
+    // Helper class to store clean arguments and target redirection file
+    private static class RedirectionConfig {
+        ArrayList<String> cleanArgs = new ArrayList<>();
+        String stdoutFile = null;
+    }
+
     private static String getCommandPath(String command) {
-        // If it's an absolute path or direct file reference, check it directly
         Path directPath = Paths.get(command);
         if (Files.exists(directPath) && Files.isExecutable(directPath)) {
             return directPath.toAbsolutePath().toString().replace("\\", "/");
@@ -36,7 +41,6 @@ public class Main {
         for (int i = 0; i < cmd.length(); i++) {
             char c = cmd.charAt(i);
 
-            // 1. Handle backslash escaping OUTSIDE of any quotes
             if (isEscaped) {
                 currentArg.append(c);
                 hasContent = true;
@@ -51,28 +55,24 @@ public class Main {
                     currentArg.append(c);
                 }
             } else if (inDoubleQuotes) {
-                // 2. Handle backslash escaping INSIDE double quotes
                 if (c == '\\') {
-                    // Peek at the very next character if it exists
                     if (i + 1 < cmd.length()) {
                         char nextChar = cmd.charAt(i + 1);
-                        // Rules: Only escape if the next char is " or \
                         if (nextChar == '"' || nextChar == '\\') {
-                            currentArg.append(nextChar); // Add the escaped character literally
-                            i++; // Skip the next character since we just consumed it
+                            currentArg.append(nextChar);
+                            i++;
                         } else {
-                            currentArg.append(c); // Treat backslash literally for any other char (like \n)
+                            currentArg.append(c);
                         }
                     } else {
-                        currentArg.append(c); // Trailing backslash
+                        currentArg.append(c);
                     }
                 } else if (c == '"') {
-                    inDoubleQuotes = false; // Closing double quote
+                    inDoubleQuotes = false;
                 } else {
                     currentArg.append(c);
                 }
             } else {
-                // Outside of any quotes
                 if (c == '\\') {
                     isEscaped = true;
                 } else if (c == '\'') {
@@ -107,24 +107,18 @@ public class Main {
         for (int i = 0; i < parsedArgs.size(); i++) {
             String arg = parsedArgs.get(i);
 
-            // Scenario 1: Exact match with spaces around it -> "echo hello > file.txt"
             if (arg.equals(">") || arg.equals("1>")) {
                 if (i + 1 < parsedArgs.size()) {
                     config.stdoutFile = parsedArgs.get(i + 1);
-                    i++; // Skip the filename argument
+                    i++; 
                 }
             }
-            // Scenario 2: Attached directly to the descriptor -> "echo hello
-            // 1>/tmp/file.txt"
             else if (arg.startsWith("1>") && arg.length() > 2) {
                 config.stdoutFile = arg.substring(2);
             }
-            // Scenario 3: Attached directly to the raw operator -> "echo hello
-            // >/tmp/file.txt"
             else if (arg.startsWith(">") && arg.length() > 1) {
                 config.stdoutFile = arg.substring(1);
             }
-            // Normal argument, keep it!
             else {
                 config.cleanArgs.add(arg);
             }
@@ -140,10 +134,17 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
+            if (!sc.hasNextLine()) break;
             String cmd = sc.nextLine();
 
-            // 1. Rename this variable to 'parsedArgs' to avoid the duplicate name error!
-            ArrayList<String> parsedArgs = parseArguments(cmd);
+            ArrayList<String> rawArgs = parseArguments(cmd);
+            if (rawArgs.isEmpty()) {
+                continue;
+            }
+
+            // Extract redirection markers from arguments
+            RedirectionConfig redir = extractRedirection(rawArgs);
+            ArrayList<String> parsedArgs = redir.cleanArgs;
 
             if (parsedArgs.isEmpty()) {
                 continue;
@@ -151,36 +152,55 @@ public class Main {
 
             String mainCmd = parsedArgs.get(0);
 
+            // Setup a PrintStream for standard output handling (file vs console)
+            PrintStream originalOut = System.out;
+            PrintStream outStream = originalOut;
+
+            if (redir.stdoutFile != null) {
+                try {
+                    Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
+                    // Create parent directories if they don't exist
+                    if (outPath.getParent() != null) {
+                        Files.createDirectories(outPath.getParent());
+                    }
+                    outStream = new PrintStream(Files.newOutputStream(outPath));
+                } catch (IOException e) {
+                    System.err.println("Redirection failed: " + e.getMessage());
+                    continue;
+                }
+            }
+
             if (mainCmd.equals("exit")) {
+                if (outStream != originalOut) outStream.close();
                 break;
             } else if (mainCmd.equals("echo")) {
                 for (int i = 1; i < parsedArgs.size(); i++) {
-                    System.out.print(parsedArgs.get(i));
+                    outStream.print(parsedArgs.get(i));
                     if (i != parsedArgs.size() - 1) {
-                        System.out.print(" ");
+                        outStream.print(" ");
                     }
                 }
-                System.out.println();
+                outStream.println();
             } else if (mainCmd.equals("type")) {
                 if (parsedArgs.size() < 2) {
-                    System.out.println("type: missing operand");
-                    continue;
-                }
-                String targetCmd = parsedArgs.get(1);
-                if (targetCmd.equals("echo") || targetCmd.equals("exit")
-                        || targetCmd.equals("type") || targetCmd.equals("pwd")
-                        || targetCmd.equals("cd")) {
-                    System.out.println(targetCmd + " is a shell builtin");
+                    outStream.println("type: missing operand");
                 } else {
-                    String fullPath = getCommandPath(targetCmd);
-                    if (fullPath == null) {
-                        System.out.println(targetCmd + ": not found");
+                    String targetCmd = parsedArgs.get(1);
+                    if (targetCmd.equals("echo") || targetCmd.equals("exit")
+                            || targetCmd.equals("type") || targetCmd.equals("pwd")
+                            || targetCmd.equals("cd")) {
+                        outStream.println(targetCmd + " is a shell builtin");
                     } else {
-                        System.out.println(targetCmd + " is " + fullPath);
+                        String fullPath = getCommandPath(targetCmd);
+                        if (fullPath == null) {
+                            outStream.println(targetCmd + ": not found");
+                        } else {
+                            outStream.println(targetCmd + " is " + fullPath);
+                        }
                     }
                 }
             } else if (mainCmd.equals("pwd")) {
-                System.out.println(currentRegistryDir);
+                outStream.println(currentRegistryDir);
             } else if (mainCmd.equals("cd")) {
                 if (parsedArgs.size() < 2 || parsedArgs.get(1).equals("~")) {
                     currentRegistryDir = Paths.get(homePath).toAbsolutePath();
@@ -189,48 +209,56 @@ public class Main {
                     Path targetDir = currentRegistryDir.resolve(targetPathStr).normalize();
 
                     if (Files.notExists(targetDir)) {
-                        System.out.println("cd: " + targetPathStr + ": No such file or directory");
+                        System.err.println("cd: " + targetPathStr + ": No such file or directory");
                     } else {
                         currentRegistryDir = targetDir.toAbsolutePath();
                     }
                 }
             } else if (mainCmd.equals("cat")) {
                 StringBuilder allContent = new StringBuilder();
-
-                // 1. Gather all file contents into one string
                 for (int i = 1; i < parsedArgs.size(); i++) {
                     Path filePath = currentRegistryDir.resolve(parsedArgs.get(i)).normalize();
-                    try {
-                        String content = Files.readString(filePath);
-                        allContent.append(content);
-                    } catch (IOException e) {
-                        System.out.println("An error occurred while reading the file: " + e.getMessage());
+                    if (Files.notExists(filePath)) {
+                        System.err.println("cat: " + parsedArgs.get(i) + ": No such file or directory");
+                    } else {
+                        try {
+                            String content = Files.readString(filePath);
+                            allContent.append(content);
+                        } catch (IOException e) {
+                            System.err.println("An error occurred while reading the file: " + e.getMessage());
+                        }
                     }
                 }
-
-                // 2. Print the content exactly as it is
-                System.out.print(allContent.toString());
-
-                // 3. DO NOT add any extra System.out.println() here.
-                // The loop will go back to the top and print "$ " immediately.
+                outStream.print(allContent.toString());
             } else {
-                // Run external commands using the parsed array instead of raw cmd.split()
                 String fullPath = getCommandPath(mainCmd);
                 if (fullPath == null) {
-                    System.out.println(mainCmd + ": not found");
+                    System.err.println(mainCmd + ": not found");
                 } else {
                     try {
                         ProcessBuilder processBuilder = new ProcessBuilder(parsedArgs);
-                        processBuilder.inheritIO();
+                        
+                        if (redir.stdoutFile != null) {
+                            Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
+                            processBuilder.redirectOutput(outPath.toFile());
+                            processBuilder.redirectError(ProcessBuilder.Redirect.INHERIT); 
+                        } else {
+                            processBuilder.inheritIO();
+                        }
+
                         Process process = processBuilder.start();
                         process.waitFor();
                     } catch (Exception e) {
-                        System.out.println(mainCmd + ": execution failed");
+                        System.err.println(mainCmd + ": execution failed");
                     }
                 }
+            }
+
+            // Close the stream if it was mapped to a file
+            if (outStream != originalOut) {
+                outStream.close();
             }
         }
         sc.close();
     }
-
 }
