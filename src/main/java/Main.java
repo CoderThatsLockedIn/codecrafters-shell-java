@@ -178,6 +178,7 @@ public class Main {
 
         while (true) {
             System.out.print("$ ");
+            System.out.flush(); // Crucial: ensures prompt is always seen
             if (!sc.hasNextLine()) break;
             String cmd = sc.nextLine();
 
@@ -317,7 +318,6 @@ public class Main {
                     try {
                         ProcessBuilder processBuilder = new ProcessBuilder(parsedArgs);
                         
-                        // Handle standard output redirection configurations
                         if (redir.stdoutFile != null) {
                             Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
                             if (redir.appendStdout) {
@@ -327,7 +327,6 @@ public class Main {
                             }
                         }
 
-                        // Handle standard error redirection configurations
                         if (redir.stderrFile != null) {
                             Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
                             if (redir.appendStderr) {
@@ -337,7 +336,6 @@ public class Main {
                             }
                         }
 
-                        // If no file redirections are present, let it explicitly inherit terminal IO natively
                         if (redir.stdoutFile == null && redir.stderrFile == null) {
                             processBuilder.inheritIO();
                         } else {
@@ -353,7 +351,8 @@ public class Main {
 
                         if (isBackground) {
                             int jobId = nextJobNumber++;
-                            System.out.println("[" + jobId + "] " + process.pid());
+                            originalOut.println("[" + jobId + "] " + process.pid());
+                            originalOut.flush(); // Crucial: Forces OS to push job line right now
                         } else {
                             process.waitFor();
                         }
@@ -363,7 +362,6 @@ public class Main {
                 }
             }
 
-            // Flush outStream and errStream instead of potentially disruptive close operations
             if (outStream != originalOut) {
                 outStream.close();
             } else {
