@@ -3,7 +3,6 @@ import java.io.*;
 import java.nio.file.*;
 
 public class Main {
-    // Keep track of sequential job numbers
     private static int nextJobNumber = 1;
 
     private static class RedirectionConfig {
@@ -194,7 +193,6 @@ public class Main {
                 continue;
             }
 
-            // Check if the command should be run in the background
             boolean isBackground = false;
             if (parsedArgs.get(parsedArgs.size() - 1).equals("&")) {
                 isBackground = true;
@@ -344,12 +342,9 @@ public class Main {
                         Process process = processBuilder.start();
 
                         if (isBackground) {
-                            // Assign sequential job number and print the job configuration line
                             int jobId = nextJobNumber++;
                             System.out.println("[" + jobId + "] " + process.pid());
-                            // Do NOT call process.waitFor() so it executes concurrently
                         } else {
-                            // Foreground job behavior remains identical
                             process.waitFor();
                         }
                     } catch (Exception e) {
