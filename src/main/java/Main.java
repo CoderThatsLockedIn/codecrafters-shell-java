@@ -25,17 +25,16 @@ public class Main {
         boolean inSingleQuotes = false;
         boolean inDoubleQuotes = false;
         boolean hasContent = false;
-        boolean isEscaped = false; // 1. Track if the next character is escaped
+        boolean isEscaped = false;
 
         for (int i = 0; i < cmd.length(); i++) {
             char c = cmd.charAt(i);
 
-            // 2. If the previous character was a backslash outside quotes, treat this
-            // character literally
+            // 1. Handle backslash escaping OUTSIDE of any quotes
             if (isEscaped) {
                 currentArg.append(c);
                 hasContent = true;
-                isEscaped = false; // Reset the flag
+                isEscaped = false;
                 continue;
             }
 
@@ -46,15 +45,30 @@ public class Main {
                     currentArg.append(c);
                 }
             } else if (inDoubleQuotes) {
-                if (c == '"') {
-                    inDoubleQuotes = false;
+                // 2. Handle backslash escaping INSIDE double quotes
+                if (c == '\\') {
+                    // Peek at the very next character if it exists
+                    if (i + 1 < cmd.length()) {
+                        char nextChar = cmd.charAt(i + 1);
+                        // Rules: Only escape if the next char is " or \
+                        if (nextChar == '"' || nextChar == '\\') {
+                            currentArg.append(nextChar); // Add the escaped character literally
+                            i++; // Skip the next character since we just consumed it
+                        } else {
+                            currentArg.append(c); // Treat backslash literally for any other char (like \n)
+                        }
+                    } else {
+                        currentArg.append(c); // Trailing backslash
+                    }
+                } else if (c == '"') {
+                    inDoubleQuotes = false; // Closing double quote
                 } else {
                     currentArg.append(c);
                 }
             } else {
                 // Outside of any quotes
                 if (c == '\\') {
-                    isEscaped = true; // 3. Hit a backslash! Escape the NEXT character.
+                    isEscaped = true;
                 } else if (c == '\'') {
                     inSingleQuotes = true;
                     hasContent = true;
