@@ -5,6 +5,42 @@ import java.nio.file.*;
 public class Main {
     private static String getCommandPath(String command) {
         // If it's an absolute path or direct file reference, check it directly
+        static class RedirectionConfig {
+            String stdoutFile = null;
+            ArrayList<String> cleanArgs = new ArrayList<>();
+        }
+
+        private static RedirectionConfig extractRedirection(ArrayList<String> parsedArgs) {
+    RedirectionConfig config = new RedirectionConfig();
+    
+    for (int i = 0; i < parsedArgs.size(); i++) {
+        String arg = parsedArgs.get(i);
+        
+        // Scenario 1: Exact match with spaces around it -> "echo hello > file.txt"
+        if (arg.equals(">") || arg.equals("1>")) {
+            if (i + 1 < parsedArgs.size()) {
+                config.stdoutFile = parsedArgs.get(i + 1);
+                i++; // Skip the filename argument
+            }
+        } 
+        // Scenario 2: Attached directly to the descriptor -> "echo hello 1>/tmp/file.txt"
+        else if (arg.startsWith("1>") && arg.length() > 2) {
+            config.stdoutFile = arg.substring(2);
+        } 
+        // Scenario 3: Attached directly to the raw operator -> "echo hello >/tmp/file.txt"
+        else if (arg.startsWith(">") && arg.length() > 1) {
+            config.stdoutFile = arg.substring(1);
+        } 
+        // Normal argument, keep it!
+        else {
+            config.cleanArgs.add(arg);
+        }
+    }
+    
+    return config;
+}
+
+
         Path directPath = Paths.get(command);
         if (Files.exists(directPath) && Files.isExecutable(directPath)) {
             return directPath.toAbsolutePath().toString().replace("\\", "/");
