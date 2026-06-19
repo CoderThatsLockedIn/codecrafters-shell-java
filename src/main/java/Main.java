@@ -317,6 +317,7 @@ public class Main {
                     try {
                         ProcessBuilder processBuilder = new ProcessBuilder(parsedArgs);
                         
+                        // Handle standard output redirection configurations
                         if (redir.stdoutFile != null) {
                             Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
                             if (redir.appendStdout) {
@@ -324,10 +325,9 @@ public class Main {
                             } else {
                                 processBuilder.redirectOutput(outPath.toFile());
                             }
-                        } else {
-                            processBuilder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         }
 
+                        // Handle standard error redirection configurations
                         if (redir.stderrFile != null) {
                             Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
                             if (redir.appendStderr) {
@@ -335,8 +335,18 @@ public class Main {
                             } else {
                                 processBuilder.redirectError(errPath.toFile());
                             }
+                        }
+
+                        // If no file redirections are present, let it explicitly inherit terminal IO natively
+                        if (redir.stdoutFile == null && redir.stderrFile == null) {
+                            processBuilder.inheritIO();
                         } else {
-                            processBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            if (redir.stdoutFile == null) {
+                                processBuilder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            }
+                            if (redir.stderrFile == null) {
+                                processBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
                         }
 
                         Process process = processBuilder.start();
@@ -353,11 +363,16 @@ public class Main {
                 }
             }
 
+            // Flush outStream and errStream instead of potentially disruptive close operations
             if (outStream != originalOut) {
                 outStream.close();
+            } else {
+                outStream.flush();
             }
             if (errStream != originalErr) {
                 errStream.close();
+            } else {
+                errStream.flush();
             }
         }
         sc.close();
