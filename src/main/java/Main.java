@@ -3,10 +3,11 @@ import java.io.*;
 import java.nio.file.*;
 
 public class Main {
-    // Helper class extended to support both stdout and stderr redirection
+    // Helper class extended to track if stdout redirection should append
     private static class RedirectionConfig {
         ArrayList<String> cleanArgs = new ArrayList<>();
         String stdoutFile = null;
+        boolean appendStdout = false; // Tracks if we should append (>>) or overwrite (>)
         String stderrFile = null;
     }
 
@@ -108,20 +109,39 @@ public class Main {
         for (int i = 0; i < parsedArgs.size(); i++) {
             String arg = parsedArgs.get(i);
 
-            // Handle Standard Output Redirection (> or 1>)
-            if (arg.equals(">") || arg.equals("1>")) {
+            // 1. Handle Standard Output Append Redirection (>> or 1>>)
+            if (arg.equals(">>") || arg.equals("1>>")) {
                 if (i + 1 < parsedArgs.size()) {
                     config.stdoutFile = parsedArgs.get(i + 1);
+                    config.appendStdout = true;
+                    i++; 
+                }
+            }
+            else if (arg.startsWith("1>>") && arg.length() > 3) {
+                config.stdoutFile = arg.substring(3);
+                config.appendStdout = true;
+            }
+            else if (arg.startsWith(">>") && arg.length() > 2) {
+                config.stdoutFile = arg.substring(2);
+                config.appendStdout = true;
+            }
+            // 2. Handle Standard Output Overwrite Redirection (> or 1>)
+            else if (arg.equals(">") || arg.equals("1>")) {
+                if (i + 1 < parsedArgs.size()) {
+                    config.stdoutFile = parsedArgs.get(i + 1);
+                    config.appendStdout = false;
                     i++; 
                 }
             }
             else if (arg.startsWith("1>") && arg.length() > 2) {
                 config.stdoutFile = arg.substring(2);
+                config.appendStdout = false;
             }
             else if (arg.startsWith(">") && arg.length() > 1) {
                 config.stdoutFile = arg.substring(1);
+                config.appendStdout = false;
             }
-            // Handle Standard Error Redirection (2>)
+            // 3. Handle Standard Error Redirection (2>)
             else if (arg.equals("2>")) {
                 if (i + 1 < parsedArgs.size()) {
                     config.stderrFile = parsedArgs.get(i + 1);
@@ -164,27 +184,34 @@ public class Main {
 
             String mainCmd = parsedArgs.get(0);
 
-            // Setup PrintStreams for stdout and stderr routing
             PrintStream originalOut = System.out;
             PrintStream originalErr = System.err;
             PrintStream outStream = originalOut;
             PrintStream errStream = originalErr;
 
-            // Initialize stdout redirection if present
+            // Initialize stdout redirection (supporting Overwrite OR Append)
             if (redir.stdoutFile != null) {
                 try {
                     Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
                     if (outPath.getParent() != null) {
                         Files.createDirectories(outPath.getParent());
                     }
-                    outStream = new PrintStream(Files.newOutputStream(outPath));
+                    
+                    if (redir.appendStdout) {
+                        // Open file in Append mode
+                        outStream = new PrintStream(Files.newOutputStream(outPath, 
+                                StandardOpenOption.CREATE, StandardOpenOption.APPEND));
+                    } else {
+                        // Open file in Overwrite mode
+                        outStream = new PrintStream(Files.newOutputStream(outPath));
+                    }
                 } catch (IOException e) {
                     System.err.println("Redirection failed: " + e.getMessage());
                     continue;
                 }
             }
 
-            // Initialize stderr redirection if present
+            // Initialize stderr redirection
             if (redir.stderrFile != null) {
                 try {
                     Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
@@ -270,7 +297,12 @@ public class Main {
                         // Handle external process stdout redirection
                         if (redir.stdoutFile != null) {
                             Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
-                            processBuilder.redirectOutput(outPath.toFile());
+                            if (redir.appendStdout) {
+                                // For ProcessBuilder, Redirect.appendTo mode enables native append streams
+                                processBuilder.redirectOutput(ProcessBuilder.Redirect.appendTo(outPath.toFile()));
+                            } else {
+                                processBuilder.redirectOutput(outPath.toFile());
+                            }
                         } else {
                             processBuilder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                         }
@@ -291,7 +323,6 @@ public class Main {
                 }
             }
 
-            // Flush and close files if they were mapped to file streams
             if (outStream != originalOut) {
                 outStream.close();
             }
