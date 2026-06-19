@@ -4,6 +4,12 @@ import java.nio.file.*;
 
 public class Main {
     private static String getCommandPath(String command) {
+        // If it's an absolute path or direct file reference, check it directly
+        Path directPath = Paths.get(command);
+        if (Files.exists(directPath) && Files.isExecutable(directPath)) {
+            return directPath.toAbsolutePath().toString().replace("\\", "/");
+        }
+
         String rawPath = System.getenv("PATH");
         if (rawPath == null || rawPath.isEmpty()) {
             return null;
@@ -176,12 +182,15 @@ public class Main {
                 // 3. DO NOT add any extra System.out.println() here.
                 // The loop will go back to the top and print "$ " immediately.
             } else {
-                // Run external commands using the parsed array instead of raw cmd.split()
+                // 1. The mainCmd is already perfectly quote-stripped by your parser!
                 String fullPath = getCommandPath(mainCmd);
+
                 if (fullPath == null) {
                     System.out.println(mainCmd + ": not found");
                 } else {
                     try {
+                        // 2. Pass the entire pre-parsed array to ProcessBuilder.
+                        // This prevents Java from splitting your executable name on spaces.
                         ProcessBuilder processBuilder = new ProcessBuilder(parsedArgs);
                         processBuilder.inheritIO();
                         Process process = processBuilder.start();
@@ -191,6 +200,7 @@ public class Main {
                     }
                 }
             }
+
         }
         sc.close();
     }
