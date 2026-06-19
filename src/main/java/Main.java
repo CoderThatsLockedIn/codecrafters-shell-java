@@ -309,10 +309,18 @@ public class Main {
                     }
                 }
             } else if (mainCmd.equals("jobs")) {
-                // List active background jobs matching formatting specifications
-                for (Job job : activeJobs) {
+                int totalActive = activeJobs.size();
+                for (int i = 0; i < totalActive; i++) {
+                    Job job = activeJobs.get(i);
+                    char marker = ' ';
+                    if (i == totalActive - 1) {
+                        marker = '+';
+                    } else if (i == totalActive - 2) {
+                        marker = '-';
+                    }
+                    
                     String statusField = String.format("%-24s", job.status);
-                    outStream.println("[" + job.id + "]+  " + statusField + job.command);
+                    outStream.println("[" + job.id + "]" + marker + "  " + statusField + job.command);
                 }
             } else {
                 String fullPath = getCommandPath(mainCmd);
@@ -357,7 +365,6 @@ public class Main {
                             originalOut.println("[" + jobId + "] " + process.pid());
                             originalOut.flush();
                             
-                            // Track job info exactly as typed by user
                             activeJobs.add(new Job(jobId, process.pid(), cmd.trim()));
                         } else {
                             process.waitFor();
