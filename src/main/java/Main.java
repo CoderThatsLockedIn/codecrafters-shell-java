@@ -24,33 +24,44 @@ public class Main {
 
         boolean inSingleQuotes = false;
         boolean inDoubleQuotes = false;
-        boolean hasContent = false; // Ensures empty quotes like "" are kept if needed
+        boolean hasContent = false;
+        boolean isEscaped = false; // 1. Track if the next character is escaped
 
         for (int i = 0; i < cmd.length(); i++) {
             char c = cmd.charAt(i);
 
+            // 2. If the previous character was a backslash outside quotes, treat this
+            // character literally
+            if (isEscaped) {
+                currentArg.append(c);
+                hasContent = true;
+                isEscaped = false; // Reset the flag
+                continue;
+            }
+
             if (inSingleQuotes) {
                 if (c == '\'') {
-                    inSingleQuotes = false; // Close single quote
+                    inSingleQuotes = false;
                 } else {
                     currentArg.append(c);
                 }
             } else if (inDoubleQuotes) {
                 if (c == '"') {
-                    inDoubleQuotes = false; // Close double quote
+                    inDoubleQuotes = false;
                 } else {
                     currentArg.append(c);
                 }
             } else {
                 // Outside of any quotes
-                if (c == '\'') {
+                if (c == '\\') {
+                    isEscaped = true; // 3. Hit a backslash! Escape the NEXT character.
+                } else if (c == '\'') {
                     inSingleQuotes = true;
                     hasContent = true;
                 } else if (c == '"') {
                     inDoubleQuotes = true;
                     hasContent = true;
                 } else if (c == ' ' || c == '\t') {
-                    // Spaces separate arguments ONLY when outside of quotes
                     if (currentArg.length() > 0 || hasContent) {
                         args.add(currentArg.toString());
                         currentArg.setLength(0);
@@ -63,7 +74,6 @@ public class Main {
             }
         }
 
-        // Add the very last argument
         if (currentArg.length() > 0 || hasContent) {
             args.add(currentArg.toString());
         }
