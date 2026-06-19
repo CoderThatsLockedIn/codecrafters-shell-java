@@ -5,6 +5,22 @@ import java.nio.file.*;
 public class Main {
     private static int nextJobNumber = 1;
 
+    // Class to track background jobs
+    private static class Job {
+        int id;
+        long pid;
+        String command;
+        String status = "Running";
+
+        Job(int id, long pid, String command) {
+            this.id = id;
+            this.pid = pid;
+            this.command = command;
+        }
+    }
+
+    private static List<Job> activeJobs = new ArrayList<>();
+
     private static class RedirectionConfig {
         ArrayList<String> cleanArgs = new ArrayList<>();
         String stdoutFile = null;
@@ -247,7 +263,6 @@ public class Main {
                 }
             }
 
-            // Route execution
             if (mainCmd.equals("exit")) {
                 if (outStream != originalOut) outStream.close();
                 if (errStream != originalErr) errStream.close();
@@ -294,9 +309,12 @@ public class Main {
                     }
                 }
             } else if (mainCmd.equals("jobs")) {
-                // Intentionally empty for this stage
+                // List active background jobs matching formatting specifications
+                for (Job job : activeJobs) {
+                    String statusField = String.format("%-24s", job.status);
+                    outStream.println("[" + job.id + "]+  " + statusField + job.command);
+                }
             } else {
-                // Check if it's an external executable first (like cat, sleep, ls, etc.)
                 String fullPath = getCommandPath(mainCmd);
                 
                 if (fullPath != null) {
@@ -338,6 +356,9 @@ public class Main {
                             int jobId = nextJobNumber++;
                             originalOut.println("[" + jobId + "] " + process.pid());
                             originalOut.flush();
+                            
+                            // Track job info exactly as typed by user
+                            activeJobs.add(new Job(jobId, process.pid(), cmd.trim()));
                         } else {
                             process.waitFor();
                         }
@@ -345,7 +366,6 @@ public class Main {
                         errStream.println(mainCmd + ": execution failed");
                     }
                 } else if (mainCmd.equals("cat")) {
-                    // Fallback to internal cat only if no external cat binary exists in PATH
                     StringBuilder allContent = new StringBuilder();
                     for (int i = 1; i < parsedArgs.size(); i++) {
                         Path filePath = currentRegistryDir.resolve(parsedArgs.get(i)).normalize();
