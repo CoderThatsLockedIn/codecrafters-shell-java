@@ -11,11 +11,13 @@ public class Main {
         long pid;
         String command;
         String status = "Running";
+        Process process;
 
-        Job(int id, long pid, String command) {
+        Job(int id, long pid, String command, Process process) {
             this.id = id;
             this.pid = pid;
             this.command = command;
+            this.process = process;
         }
     }
 
@@ -310,8 +312,17 @@ public class Main {
                 }
             } else if (mainCmd.equals("jobs")) {
                 int totalActive = activeJobs.size();
+                List<Job> toRemove = new ArrayList<>();
+
                 for (int i = 0; i < totalActive; i++) {
                     Job job = activeJobs.get(i);
+                    
+                    // Update process execution status dynamically
+                    if (job.process != null && !job.process.isAlive()) {
+                        job.status = "Done";
+                        toRemove.add(job);
+                    }
+
                     char marker = ' ';
                     if (i == totalActive - 1) {
                         marker = '+';
@@ -320,8 +331,18 @@ public class Main {
                     }
                     
                     String statusField = String.format("%-24s", job.status);
-                    outStream.println("[" + job.id + "]" + marker + "  " + statusField + job.command);
+                    String printCmd = job.command;
+                    
+                    // Omit trailing '&' character if process execution has completed
+                    if (job.status.equals("Done") && printCmd.endsWith("&")) {
+                        printCmd = printCmd.substring(0, printCmd.length() - 1).trim();
+                    }
+                    
+                    outStream.println("[" + job.id + "]" + marker + "  " + statusField + printCmd);
                 }
+
+                // Reap completed jobs so they disappear from subsequent loops
+                activeJobs.removeAll(toRemove);
             } else {
                 String fullPath = getCommandPath(mainCmd);
                 
@@ -365,7 +386,7 @@ public class Main {
                             originalOut.println("[" + jobId + "] " + process.pid());
                             originalOut.flush();
                             
-                            activeJobs.add(new Job(jobId, process.pid(), cmd.trim()));
+                            activeJobs.add(new Job(jobId, process.pid(), cmd.trim(), process));
                         } else {
                             process.waitFor();
                         }
