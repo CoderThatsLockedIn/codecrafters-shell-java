@@ -296,116 +296,60 @@ public class Main {
                 continue;
             }
 
-            int pipeIndex = parsedArgs.indexOf("|");
-
-            if (pipeIndex != -1) {
-                ArrayList<String> leftArgs = new ArrayList<>(parsedArgs.subList(0, pipeIndex));
-                ArrayList<String> rightArgs = new ArrayList<>(parsedArgs.subList(pipeIndex + 1, parsedArgs.size()));
-
-                if (leftArgs.isEmpty() || rightArgs.isEmpty()) {
-                    System.err.println("syntax error near unexpected token '|'");
-                    continue;
-                }
-
-                String leftCmd = leftArgs.get(0);
-                String rightCmd = rightArgs.get(0);
-
-                boolean leftIsBuiltin = isBuiltIn(leftCmd);
-                boolean rightIsBuiltin = isBuiltIn(rightCmd);
-
-                // Setup output targets for the end of the pipeline
-                PrintStream finalOutStream = System.out;
-                if (redir.stdoutFile != null) {
-                    Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
-                    if (redir.appendStdout) {
-                        finalOutStream = new PrintStream(Files.newOutputStream(outPath, StandardOpenOption.CREATE, StandardOpenOption.APPEND));
+            // Check if there are any pipeline symbols '|' in the sequence
+            if (parsedArgs.contains("|")) {
+                // Segment args into separate lists dynamically split by "|"
+                List<ArrayList<String>> pipelineStages = new ArrayList<>();
+                ArrayList<String> currentStage = new ArrayList<>();
+                for (String token : parsedArgs) {
+                    if (token.equals("|")) {
+                        if (!currentStage.isEmpty()) {
+                            pipelineStages.add(currentStage);
+                            currentStage = new ArrayList<>();
+                        }
                     } else {
-                        finalOutStream = new PrintStream(Files.newOutputStream(outPath));
+                        currentStage.add(token);
                     }
                 }
+                if (!currentStage.isEmpty()) {
+                    pipelineStages.add(currentStage);
+                }
 
-                // Handle routing combinations
-                if (leftIsBuiltin && rightIsBuiltin) {
-                    // Built-in -> Built-in
-                    ByteArrayOutputStream pipeStream = new ByteArrayOutputStream();
-                    try (PrintStream leftOut = new PrintStream(pipeStream)) {
-                        executeBuiltIn(leftCmd, leftArgs, leftOut, System.err, currentRegistryDir, homePath);
+                boolean containsBuiltIn = false;
+                for (ArrayList<String> stage : pipelineStages) {
+                    if (isBuiltIn(stage.get(0))) {
+                        containsBuiltIn = true;
+                        break;
                     }
-                    ByteArrayInputStream pipeIn = new ByteArrayInputStream(pipeStream.toByteArray());
-                    InputStream originalIn = System.in;
-                    try {
-                        System.setIn(pipeIn);
-                        executeBuiltIn(rightCmd, rightArgs, finalOutStream, System.err, currentRegistryDir, homePath);
-                    } finally {
-                        System.setIn(originalIn);
-                    }
-                } 
-                else if (leftIsBuiltin) {
-                    // Built-in -> External (e.g., echo apple | wc)
-                    ByteArrayOutputStream pipeStream = new ByteArrayOutputStream();
-                    try (PrintStream leftOut = new PrintStream(pipeStream)) {
-                        executeBuiltIn(leftCmd, leftArgs, leftOut, System.err, currentRegistryDir, homePath);
-                    }
-                    
-                    ProcessBuilder pbRight = new ProcessBuilder(rightArgs);
-                    if (redir.stdoutFile != null) {
-                        Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
-                        pbRight.redirectOutput(redir.appendStdout ? ProcessBuilder.Redirect.appendTo(outPath.toFile()) : ProcessBuilder.Redirect.to(outPath.toFile()));
-                    } else {
-                        pbRight.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                    }
-                    pbRight.redirectError(ProcessBuilder.Redirect.INHERIT);
+                }
 
-                    Process pRight = pbRight.start();
-                    try (OutputStream os = pRight.getOutputStream()) {
-                        os.write(pipeStream.toByteArray());
-                        os.flush();
-                    }
-                    pRight.waitFor();
-                } 
-                else if (rightIsBuiltin) {
-                    // External -> Built-in (e.g., ls | type exit)
-                    ProcessBuilder pbLeft = new ProcessBuilder(leftArgs);
-                    pbLeft.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    if (isBackground) {
-                        pbLeft.redirectInput(new File("/dev/null"));
-                    } else {
-                        pbLeft.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                if (!containsBuiltIn) {
+                    // Pure multi-stage process pipeline chain
+                    List<ProcessBuilder> builders = new ArrayList<>();
+                    for (int i = 0; i < pipelineStages.size(); i++) {
+                        ProcessBuilder pb = new ProcessBuilder(pipelineStages.get(i));
+                        pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        
+                        // Redirections for first and last boundaries
+                        if (i == 0) {
+                            if (isBackground) {
+                                pb.redirectInput(new File("/dev/null"));
+                            } else {
+                                pb.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                            }
+                        }
+                        if (i == pipelineStages.size() - 1) {
+                            if (redir.stdoutFile != null) {
+                                Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
+                                pb.redirectOutput(redir.appendStdout ? ProcessBuilder.Redirect.appendTo(outPath.toFile()) : ProcessBuilder.Redirect.to(outPath.toFile()));
+                            } else {
+                                pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                            }
+                        }
+                        builders.add(pb);
                     }
 
-                    Process pLeft = pbLeft.start();
-                    
-                    // Consume standard out from left command and forward to standard in of right built-in
-                    InputStream originalIn = System.in;
-                    try {
-                        System.setIn(pLeft.getInputStream());
-                        executeBuiltIn(rightCmd, rightArgs, finalOutStream, System.err, currentRegistryDir, homePath);
-                    } finally {
-                        System.setIn(originalIn);
-                    }
-                    pLeft.waitFor();
-                } 
-                else {
-                    // External -> External (Standard pure processes)
-                    ProcessBuilder pbLeft = new ProcessBuilder(leftArgs);
-                    ProcessBuilder pbRight = new ProcessBuilder(rightArgs);
-
-                    if (redir.stdoutFile != null) {
-                        Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
-                        pbRight.redirectOutput(redir.appendStdout ? ProcessBuilder.Redirect.appendTo(outPath.toFile()) : ProcessBuilder.Redirect.to(outPath.toFile()));
-                    } else {
-                        pbRight.redirectOutput(ProcessBuilder.Redirect.INHERIT);
-                    }
-                    pbLeft.redirectError(ProcessBuilder.Redirect.INHERIT);
-                    pbRight.redirectError(ProcessBuilder.Redirect.INHERIT);
-
-                    if (isBackground) {
-                        pbLeft.redirectInput(new File("/dev/null"));
-                    } else {
-                        pbLeft.redirectInput(ProcessBuilder.Redirect.INHERIT);
-                    }
-
-                    List<Process> pipeline = ProcessBuilder.startPipeline(List.of(pbLeft, pbRight));
+                    List<Process> pipeline = ProcessBuilder.startPipeline(builders);
 
                     if (isBackground) {
                         int jobId = 1;
@@ -425,10 +369,76 @@ public class Main {
                             p.waitFor();
                         }
                     }
-                }
+                } else {
+                    // Hybrid dynamic stage routing using sequentially linked stream pipes
+                    InputStream lastInputStream = isBackground ? new FileInputStream("/dev/null") : System.in;
+                    PrintStream finalOutStream = System.out;
+                    if (redir.stdoutFile != null) {
+                        Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
+                        finalOutStream = new PrintStream(Files.newOutputStream(outPath, StandardOpenOption.CREATE, redir.appendStdout ? StandardOpenOption.APPEND : StandardOpenOption.TRUNCATE_EXISTING));
+                    }
 
-                if (redir.stdoutFile != null) {
-                    finalOutStream.close();
+                    for (int i = 0; i < pipelineStages.size(); i++) {
+                        ArrayList<String> stageArgs = pipelineStages.get(i);
+                        String stageCmd = stageArgs.get(0);
+                        boolean isLast = (i == pipelineStages.size() - 1);
+
+                        if (isBuiltIn(stageCmd)) {
+                            // Stage is a Built-in command
+                            ByteArrayOutputStream outCapture = new ByteArrayOutputStream();
+                            PrintStream stageOut = isLast ? finalOutStream : new PrintStream(outCapture);
+
+                            InputStream originalIn = System.in;
+                            try {
+                                System.setIn(lastInputStream);
+                                executeBuiltIn(stageCmd, stageArgs, stageOut, System.err, currentRegistryDir, homePath);
+                            } finally {
+                                System.setIn(originalIn);
+                            }
+
+                            if (!isLast) {
+                                stageOut.flush();
+                                lastInputStream = new ByteArrayInputStream(outCapture.toByteArray());
+                            }
+                        } else {
+                            // Stage is an External process
+                            ProcessBuilder pb = new ProcessBuilder(stageArgs);
+                            pb.redirectError(ProcessBuilder.Redirect.INHERIT);
+
+                            if (isLast) {
+                                if (redir.stdoutFile != null) {
+                                    Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
+                                    pb.redirectOutput(redir.appendStdout ? ProcessBuilder.Redirect.appendTo(outPath.toFile()) : ProcessBuilder.Redirect.to(outPath.toFile()));
+                                } else {
+                                    pb.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                                }
+                            } else {
+                                pb.redirectOutput(ProcessBuilder.Redirect.PIPE);
+                            }
+
+                            Process p = pb.start();
+                            
+                            // Stream data from last active pipe step directly into this subprocess
+                            if (lastInputStream != System.in) {
+                                final InputStream inSrc = lastInputStream;
+                                final OutputStream outDest = p.getOutputStream();
+                                Thread.ofVirtual().start(() -> {
+                                    try (inSrc; outDest) {
+                                        inSrc.transferTo(outDest);
+                                    } catch (IOException ignored) {}
+                                });
+                            }
+
+                            if (!isLast) {
+                                lastInputStream = p.getInputStream();
+                            } else {
+                                p.waitFor();
+                            }
+                        }
+                    }
+                    if (redir.stdoutFile != null) {
+                        finalOutStream.close();
+                    }
                 }
                 continue;
             }
