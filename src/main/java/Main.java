@@ -251,7 +251,7 @@ public class Main {
                 try {
                     Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
                     if (errPath.getParent() != null) {
-                        Files.createDirectories(outPath.getParent());
+                        Files.createDirectories(errPath.getParent());
                     }
                     if (redir.appendStderr) {
                         errStream = new PrintStream(Files.newOutputStream(errPath, 
