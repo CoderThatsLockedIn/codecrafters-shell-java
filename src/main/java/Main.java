@@ -3,7 +3,6 @@ import java.io.*;
 import java.nio.file.*;
 
 public class Main {
-    private static int nextJobNumber = 1;
 
     // Class to track background jobs
     private static class Job {
@@ -400,7 +399,19 @@ public class Main {
                         Process process = processBuilder.start();
 
                         if (isBackground) {
-                            int jobId = nextJobNumber++;
+                            // Recycling logic for job numbers:
+                            // If table empty -> 1. Else -> 1 + current max ID.
+                            int jobId = 1;
+                            if (!activeJobs.isEmpty()) {
+                                int maxId = 0;
+                                for (Job job : activeJobs) {
+                                    if (job.id > maxId) {
+                                        maxId = job.id;
+                                    }
+                                }
+                                jobId = maxId + 1;
+                            }
+
                             originalOut.println("[" + jobId + "] " + process.pid());
                             originalOut.flush();
                             
