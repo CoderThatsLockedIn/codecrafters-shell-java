@@ -10,7 +10,7 @@ public class Main {
         long pid;
         String command;
         String status = "Running";
-        Process process; // For pipeline, this can be the last process or we track the list
+        Process process;
 
         Job(int id, long pid, String command, Process process) {
             this.id = id;
@@ -327,7 +327,12 @@ public class Main {
                         pbRight.redirectError(ProcessBuilder.Redirect.INHERIT);
                     }
 
-                    pbLeft.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    // Prevent SIGTTIN for background pipelines
+                    if (isBackground) {
+                        pbLeft.redirectInput(new File("/dev/null"));
+                    } else {
+                        pbLeft.redirectInput(ProcessBuilder.Redirect.INHERIT);
+                    }
 
                     // Start the process pipeline seamlessly
                     List<Process> pipeline = ProcessBuilder.startPipeline(List.of(pbLeft, pbRight));
@@ -477,14 +482,26 @@ public class Main {
                             }
                         }
 
+                        // Setup output/error inheritances and redirect input to avoid SIGTTIN for background jobs
                         if (redir.stdoutFile == null && redir.stderrFile == null) {
-                            processBuilder.inheritIO();
+                            if (isBackground) {
+                                processBuilder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                                processBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+                                processBuilder.redirectInput(new File("/dev/null"));
+                            } else {
+                                processBuilder.inheritIO();
+                            }
                         } else {
                             if (redir.stdoutFile == null) {
                                 processBuilder.redirectOutput(ProcessBuilder.Redirect.INHERIT);
                             }
                             if (redir.stderrFile == null) {
                                 processBuilder.redirectError(ProcessBuilder.Redirect.INHERIT);
+                            }
+                            if (isBackground) {
+                                processBuilder.redirectInput(new File("/dev/null"));
+                            } else {
+                                processBuilder.redirectInput(ProcessBuilder.Redirect.INHERIT);
                             }
                         }
 
