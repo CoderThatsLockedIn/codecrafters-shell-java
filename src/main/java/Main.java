@@ -10,7 +10,7 @@ public class Main {
         long pid;
         String command;
         String status = "Running";
-        Process process;
+        Process process; // For pipeline, this can be the last process or we track the list
 
         Job(int id, long pid, String command, Process process) {
             this.id = id;
@@ -269,6 +269,98 @@ public class Main {
                 continue;
             }
 
+            // Check if there's a pipeline character '|' in the parsed arguments
+            int pipeIndex = parsedArgs.indexOf("|");
+
+            if (pipeIndex != -1) {
+                // Pipeline mode involving two commands
+                ArrayList<String> leftArgs = new ArrayList<>(parsedArgs.subList(0, pipeIndex));
+                ArrayList<String> rightArgs = new ArrayList<>(parsedArgs.subList(pipeIndex + 1, parsedArgs.size()));
+
+                if (leftArgs.isEmpty() || rightArgs.isEmpty()) {
+                    System.err.println("syntax error near unexpected token '|'");
+                    continue;
+                }
+
+                String leftCmd = leftArgs.get(0);
+                String rightCmd = rightArgs.get(0);
+
+                String leftPath = getCommandPath(leftCmd);
+                String rightPath = getCommandPath(rightCmd);
+
+                if (leftPath == null) {
+                    System.err.println(leftCmd + ": not found");
+                    continue;
+                }
+                if (rightPath == null) {
+                    System.err.println(rightCmd + ": not found");
+                    continue;
+                }
+
+                try {
+                    ProcessBuilder pbLeft = new ProcessBuilder(leftArgs);
+                    ProcessBuilder pbRight = new ProcessBuilder(rightArgs);
+
+                    // If redirected or inherited, set up outputs appropriately
+                    if (redir.stdoutFile != null) {
+                        Path outPath = currentRegistryDir.resolve(redir.stdoutFile).normalize();
+                        if (redir.appendStdout) {
+                            pbRight.redirectOutput(ProcessBuilder.Redirect.appendTo(outPath.toFile()));
+                        } else {
+                            pbRight.redirectOutput(outPath.toFile());
+                        }
+                    } else {
+                        pbRight.redirectOutput(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    if (redir.stderrFile != null) {
+                        Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
+                        if (redir.appendStderr) {
+                            pbLeft.redirectError(ProcessBuilder.Redirect.appendTo(errPath.toFile()));
+                            pbRight.redirectError(ProcessBuilder.Redirect.appendTo(errPath.toFile()));
+                        } else {
+                            pbLeft.redirectError(errPath.toFile());
+                            pbRight.redirectError(errPath.toFile());
+                        }
+                    } else {
+                        pbLeft.redirectError(ProcessBuilder.Redirect.INHERIT);
+                        pbRight.redirectError(ProcessBuilder.Redirect.INHERIT);
+                    }
+
+                    pbLeft.redirectInput(ProcessBuilder.Redirect.INHERIT);
+
+                    // Start the process pipeline seamlessly
+                    List<Process> pipeline = ProcessBuilder.startPipeline(List.of(pbLeft, pbRight));
+
+                    if (isBackground) {
+                        int jobId = 1;
+                        if (!activeJobs.isEmpty()) {
+                            int maxId = 0;
+                            for (Job job : activeJobs) {
+                                if (job.id > maxId) {
+                                    maxId = job.id;
+                                }
+                            }
+                            jobId = maxId + 1;
+                        }
+
+                        // Use the final command in the pipeline block to track execution state
+                        Process finalProcess = pipeline.get(pipeline.size() - 1);
+                        System.out.println("[" + jobId + "] " + finalProcess.pid());
+                        System.out.flush();
+
+                        activeJobs.add(new Job(jobId, finalProcess.pid(), cmd.trim(), finalProcess));
+                    } else {
+                        for (Process p : pipeline) {
+                            p.waitFor();
+                        }
+                    }
+                } catch (Exception e) {
+                    System.err.println("Pipeline execution failed: " + e.getMessage());
+                }
+                continue;
+            }
+
             String mainCmd = parsedArgs.get(0);
 
             PrintStream originalOut = System.out;
@@ -399,8 +491,6 @@ public class Main {
                         Process process = processBuilder.start();
 
                         if (isBackground) {
-                            // Recycling logic for job numbers:
-                            // If table empty -> 1. Else -> 1 + current max ID.
                             int jobId = 1;
                             if (!activeJobs.isEmpty()) {
                                 int maxId = 0;
