@@ -23,6 +23,51 @@ public class Main {
 
     private static List<Job> activeJobs = new ArrayList<>();
 
+    // Shared reaping logic used before prompts and inside the jobs builtin
+    private static void reapJobs(PrintStream outStream, boolean printOnlyDone) {
+        // First, check and update statuses of newly terminated processes
+        for (Job job : activeJobs) {
+            if (job.process != null && !job.process.isAlive() && job.status.equals("Running")) {
+                job.status = "Done";
+            }
+        }
+
+        int totalActive = activeJobs.size();
+        List<Job> toRemove = new ArrayList<>();
+
+        for (int i = 0; i < totalActive; i++) {
+            Job job = activeJobs.get(i);
+            
+            // Assign dynamic markers based on current relative position in the active list
+            char marker = ' ';
+            if (i == totalActive - 1) {
+                marker = '+';
+            } else if (i == totalActive - 2) {
+                marker = '-';
+            }
+
+            // If we are doing automatic reaping before the prompt, we only print "Done" jobs
+            if (printOnlyDone && !job.status.equals("Done")) {
+                continue;
+            }
+            
+            String statusField = String.format("%-24s", job.status);
+            String printCmd = job.command;
+            
+            if (job.status.equals("Done")) {
+                toRemove.add(job);
+                if (printCmd.endsWith("&")) {
+                    printCmd = printCmd.substring(0, printCmd.length() - 1).trim();
+                }
+            }
+            
+            outStream.println("[" + job.id + "]" + marker + "  " + statusField + printCmd);
+        }
+
+        // Remove reaped jobs so they only display as Done exactly once
+        activeJobs.removeAll(toRemove);
+    }
+
     private static class RedirectionConfig {
         ArrayList<String> cleanArgs = new ArrayList<>();
         String stdoutFile = null;
@@ -195,6 +240,9 @@ public class Main {
         Path currentRegistryDir = Paths.get(System.getProperty("user.dir")).toAbsolutePath();
 
         while (true) {
+            // Reaping Point 1: Check for completed background jobs automatically before displaying the prompt
+            reapJobs(System.out, true);
+
             System.out.print("$ ");
             System.out.flush();
             if (!sc.hasNextLine()) break;
@@ -311,41 +359,8 @@ public class Main {
                     }
                 }
             } else if (mainCmd.equals("jobs")) {
-                // Update process execution statuses dynamically first
-                for (Job job : activeJobs) {
-                    if (job.process != null && !job.process.isAlive() && job.status.equals("Running")) {
-                        job.status = "Done";
-                    }
-                }
-
-                int totalActive = activeJobs.size();
-                List<Job> toRemove = new ArrayList<>();
-
-                for (int i = 0; i < totalActive; i++) {
-                    Job job = activeJobs.get(i);
-                    
-                    char marker = ' ';
-                    if (i == totalActive - 1) {
-                        marker = '+';
-                    } else if (i == totalActive - 2) {
-                        marker = '-';
-                    }
-                    
-                    String statusField = String.format("%-24s", job.status);
-                    String printCmd = job.command;
-                    
-                    if (job.status.equals("Done")) {
-                        toRemove.add(job);
-                        if (printCmd.endsWith("&")) {
-                            printCmd = printCmd.substring(0, printCmd.length() - 1).trim();
-                        }
-                    }
-                    
-                    outStream.println("[" + job.id + "]" + marker + "  " + statusField + printCmd);
-                }
-
-                // Reap completed jobs immediately after printing, so markers shift on subsequent calls
-                activeJobs.removeAll(toRemove);
+                // Reaping Point 2: Check and list both active and completed background jobs inside the jobs builtin
+                reapJobs(outStream, false);
             } else {
                 String fullPath = getCommandPath(mainCmd);
                 
