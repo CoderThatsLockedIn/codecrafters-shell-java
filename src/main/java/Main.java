@@ -251,7 +251,7 @@ public class Main {
                 try {
                     Path errPath = currentRegistryDir.resolve(redir.stderrFile).normalize();
                     if (errPath.getParent() != null) {
-                        Files.createDirectories(errPath.getParent());
+                        Files.createDirectories(outPath.getParent());
                     }
                     if (redir.appendStderr) {
                         errStream = new PrintStream(Files.newOutputStream(errPath, 
@@ -311,18 +311,19 @@ public class Main {
                     }
                 }
             } else if (mainCmd.equals("jobs")) {
+                // Update process execution statuses dynamically first
+                for (Job job : activeJobs) {
+                    if (job.process != null && !job.process.isAlive() && job.status.equals("Running")) {
+                        job.status = "Done";
+                    }
+                }
+
                 int totalActive = activeJobs.size();
                 List<Job> toRemove = new ArrayList<>();
 
                 for (int i = 0; i < totalActive; i++) {
                     Job job = activeJobs.get(i);
                     
-                    // Update process execution status dynamically
-                    if (job.process != null && !job.process.isAlive()) {
-                        job.status = "Done";
-                        toRemove.add(job);
-                    }
-
                     char marker = ' ';
                     if (i == totalActive - 1) {
                         marker = '+';
@@ -333,15 +334,17 @@ public class Main {
                     String statusField = String.format("%-24s", job.status);
                     String printCmd = job.command;
                     
-                    // Omit trailing '&' character if process execution has completed
-                    if (job.status.equals("Done") && printCmd.endsWith("&")) {
-                        printCmd = printCmd.substring(0, printCmd.length() - 1).trim();
+                    if (job.status.equals("Done")) {
+                        toRemove.add(job);
+                        if (printCmd.endsWith("&")) {
+                            printCmd = printCmd.substring(0, printCmd.length() - 1).trim();
+                        }
                     }
                     
                     outStream.println("[" + job.id + "]" + marker + "  " + statusField + printCmd);
                 }
 
-                // Reap completed jobs so they disappear from subsequent loops
+                // Reap completed jobs immediately after printing, so markers shift on subsequent calls
                 activeJobs.removeAll(toRemove);
             } else {
                 String fullPath = getCommandPath(mainCmd);
